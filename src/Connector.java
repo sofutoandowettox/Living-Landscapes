@@ -15,18 +15,22 @@ final class Connector {
     static final boolean FARMERS=loaded("farmersdelight"), CORN=loaded("corn_delight");
     static final boolean TECTONIC=loaded("tectonic"), WATER=loaded("dynamicwaters"),
         GEO=loaded("geogradient"), GEOPHILIC=loaded("geophilic"), NP=loaded("naturalphilosophy");
-    static final boolean EXTERNAL=TECTONIC || WATER || loaded("reterraforged") || loaded("terralith");
+    private static final boolean OTHER_TERRAIN=WATER || loaded("reterraforged") || loaded("terralith")
+        || loaded("terraforged") || loaded("otg") || loaded("bigglobe")
+        || loaded("terrain-diffusion-mc") || loaded("terrain_diffusion_mc");
+    static final boolean EXTERNAL=TECTONIC || OTHER_TERRAIN;
     private static boolean version(String id,String expected){
         return ModList.get().getModContainerById(id)
             .map(mod->mod.getModInfo().getVersion().toString().equals(expected)).orElse(false);
     }
     static final boolean LIVING=version("tectonic","3.0.28") && version("lithostitched","1.8.1")
-        && !loaded("reterraforged") && !loaded("terralith") && !WATER;
+        && !OTHER_TERRAIN;
     static void terrainPack(net.neoforged.neoforge.event.AddPackFindersEvent event){
         if(event.getPackType()!=net.minecraft.server.packs.PackType.SERVER_DATA) return;
         if(FARMERS) add(event,"farmersdelight");
         if(CORN) add(event,"corn_delight");
         if(LIVING) add(event,"living_landscapes");
+        else if(!EXTERNAL) add(event,"inland_relief");
     }
     private static void add(net.neoforged.neoforge.event.AddPackFindersEvent event,String pack){
         event.addPackFinders(ResourceLocation.fromNamespaceAndPath("bushify","packs/"+pack),

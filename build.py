@@ -4,7 +4,7 @@ import os, subprocess, json, zipfile, sys
 root = Path(__file__).resolve().parent
 os.chdir(root)
 lib = Path(os.environ["APPDATA"])/"PrismLauncher/libraries"
-patterns = ["org/apache/maven/maven-artifact/3.8.5/*.jar","net/neoforged/mergetool/2.0.3/*-api.jar","net/minecraft/client/1.21.1-*/*-srg.jar",
+patterns = ["net/fabricmc/sponge-mixin/*/*.jar","org/apache/maven/maven-artifact/3.8.5/*.jar","net/neoforged/mergetool/2.0.3/*-api.jar","net/minecraft/client/1.21.1-*/*-srg.jar",
             "net/neoforged/neoforge/21.1.267/*-universal.jar",
             "net/neoforged/fancymodloader/loader/4.0.45/*.jar",
             "net/neoforged/bus/8.0.5/*.jar", "com/mojang/datafixerupper/8.0.16/*.jar",
@@ -12,14 +12,14 @@ patterns = ["org/apache/maven/maven-artifact/3.8.5/*.jar","net/neoforged/mergeto
             "it/unimi/dsi/fastutil/8.5.12/*.jar","com/mojang/authlib/*/*.jar"]
 cp = os.pathsep.join(str(p) for pattern in patterns for p in lib.glob(pattern))
 qa = "--qa" in sys.argv
-if qa: cp+=os.pathsep+"build/bushify-2.1.0-beta.6.jar"
+if qa: cp+=os.pathsep+"build/bushify-3.0.0-alpha.3.jar"
 folder = Path("qa" if qa else "src")
 classes = Path("build")/("connector-probe" if qa else folder.name)
 classes.mkdir(exist_ok=True, parents=True)
 subprocess.run(["javac","-encoding","UTF-8","--release","21","-proc:none","-cp",cp,
                 "-d",str(classes),*map(str,[folder/"ConnectorProbe.java"] if qa else folder.glob("*.java"))],check=True)
 name = "bushifyqa" if qa else "bushify"
-target = Path("build")/(name+"-2.1.0-beta.6.jar")
+target = Path("build")/(name+"-3.0.0-alpha.3.jar")
 def put(path, obj):
     jar.writestr(path+".json", json.dumps(obj,ensure_ascii=False,indent=2))
 
@@ -29,6 +29,8 @@ def assets():
     languages = {"ru_ru":{}, "en_us":{}}
     from regional import regional_tags
     regional_tags(put)
+    from forest_floor import resources
+    resources(jar,put,languages)
     from living import terrain_pack
     terrain_pack(jar,put)
     from countryside import landscape
@@ -76,10 +78,10 @@ with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as jar:
     for f in classes.rglob("*.class"): jar.write(f,f.relative_to(classes).as_posix())
     meta=f"""modLoader="javafml"
 loaderVersion="[4,)"
-license="All Rights Reserved"
+license="All Rights Reserved (mod code). Copernicus GLO-30 terms for relief data, see META-INF/EARTH-NOTICE.txt"
 [[mods]]
 modId="{name}"
-version="2.1.0-beta.6"
+version="3.0.0-alpha.3"
 displayName="{'Living Landscapes QA' if qa else 'Living Landscapes'}"
 logoFile="icon.png"
 description="Forests of different ages, wildflower clearings, mountain streams and rolling farmland. Formerly Bushify."
@@ -105,7 +107,14 @@ ordering="AFTER"
 side="BOTH"
 """
     if qa: meta=meta.split("[[dependencies.bushifyqa]]\nmodId=\"farmersdelight\"")[0]
+    else:
+        meta+='[[mixins]]\nconfig="bushify.client.mixins.json"\n'
+        put("bushify.client.mixins",{"required":False,"minVersion":"0.8","package":"bushify.mixin",
+            "compatibilityLevel":"JAVA_21","client":["BCLibFogMixin"]})
     jar.writestr("META-INF/neoforge.mods.toml",meta)
     jar.write("icon.png","icon.png")
-    if not qa: assets()
+    if not qa:
+        jar.write("earth.bin","bushify/earth.bin")
+        jar.write("EARTH-NOTICE.txt","META-INF/EARTH-NOTICE.txt")
+        assets()
 print(target)

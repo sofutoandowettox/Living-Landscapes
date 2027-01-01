@@ -22,7 +22,27 @@ public class ConnectorProbe {
     int ticks;
     public ConnectorProbe(){
         NeoForge.EVENT_BUS.addListener(this::client);
+        if(Boolean.getBoolean("bushify.qa.weather"))NeoForge.EVENT_BUS.addListener(this::planes);
         NeoForge.EVENT_BUS.addListener(this::server);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,true,this::fog);
+    }
+    private long measured=-1;
+    void planes(net.neoforged.neoforge.client.event.RenderLevelStageEvent e){
+        if(e.getStage()!=net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS)return;
+        long t=Minecraft.getInstance().level.getDayTime();
+        if(measured==t/40)return;
+        measured=t/40;
+        System.out.println("WEATHER_RENDER t="+t+" near="+com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart()
+                +" far="+com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd());
+    }
+    private boolean observed;
+    void fog(net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e){
+        if(!observed && e.isCanceled() && e.getMode()==net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN){
+            float near=e.getNearPlaneDistance(),far=e.getFarPlaneDistance();
+            if(!(near>=0 && near<far))throw new AssertionError("Invalid fog planes");
+            System.out.println("ATMOSPHERE_RESULT near="+near+" far="+far);
+            observed=true;
+        }
     }
     void client(ClientTickEvent.Post e){
         var c=Minecraft.getInstance();
@@ -37,19 +57,122 @@ public class ConnectorProbe {
                 new WorldOptions(Long.getLong("bushify.qa.seed",25L),true,false), a -> a.registryOrThrow(Registries.WORLD_PRESET)
                 .getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions(),c.screen));
         }
+        if(Boolean.getBoolean("bushify.qa.weather") && c.level!=null && c.player!=null && c.player.tickCount%40==0){
+            var camera=c.gameRenderer.getMainCamera();
+            var pos=camera.getBlockPosition();
+            var fog=new net.neoforged.neoforge.client.event.ViewportEvent.RenderFog(
+                net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN,net.minecraft.world.level.material.FogType.NONE,
+                camera,0,180,192,com.mojang.blaze3d.shaders.FogShape.CYLINDER);
+            var col=new net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor(camera,0,.5f,.5f,.5f);
+            bushify.Atmosphere.fog(fog);
+            bushify.Atmosphere.color(col);
+            System.out.println("WEATHER_SAMPLE t="+c.level.getDayTime()+" pos="+pos+" sky="+c.level.getBrightness(LightLayer.SKY,pos)
+                    +" near="+fog.getNearPlaneDistance()+" red="+col.getRed()+" blue="+col.getBlue());
+        }
         if(done && c.level!=null){
             c.level.disconnect();
             c.disconnect();
         } else if(done && !c.hasSingleplayerServer()) c.stop();
     }
     void server(ServerTickEvent.Post e){
-        if(++ticks==210 && spring!=null){
+        if(done)return;
+        ++ticks;
+        if(Boolean.getBoolean("bushify.qa.performance")){
+            if(verifyRow>=0)checkColumns(e.getServer().overworld());
+            else if(ticks>=30)loadSurvey(e.getServer().overworld());
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.massif")){
+            if(ticks>=30)surveyRelief(e.getServer().overworld(),ticks-30);
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.coast")){
+            var level=e.getServer().overworld();
+            int row=ticks-30;
+            boolean pack=net.neoforged.fml.ModList.get().isLoaded("tectonic");
+            int x=pack?-1728:1600,z=pack?-1216:-2368;
+            if(row>=0 && row<22){
+                int cx=(row<14?x:pack?768:-1696)>>4,cz=(row<14?z:pack?-3968:-1728)>>4;
+                for(int i=0;i<(row<14?14:8);i++)level.getChunk(cx+i,cz+(row<14?row:row-14));
+            }
+            if(row==22){
+                e.getServer().saveEverything(false,true,true);
+                if(Boolean.getBoolean("bushify.qa.baseline")){done=true;return;}
+            }
+            if(row==23 && !level.players().isEmpty()){
+                var player=level.players().getFirst();
+                player.setGameMode(GameType.SPECTATOR);
+                shore:for(int i=36;i<180;i++)for(int j=36;j<180;j++){
+                    var p=new BlockPos(x+i,level.getSeaLevel()-1,z+j);
+                    if(!level.getBlockState(p).is(Blocks.WATER) || !level.canSeeSky(p.above()))continue;
+                    if(!level.getBiome(p).is(net.minecraft.tags.BiomeTags.IS_OCEAN)
+                            && !level.getBiome(p).is(net.minecraft.tags.BiomeTags.IS_BEACH))continue;
+                    if(!level.getBlockState(p.east()).isSolid() || !level.isEmptyBlock(p.above()))continue;
+                    System.out.println("COAST_CAMERA "+p);
+                    player.teleportTo(p.getX()+.5,p.getY()+4,p.getZ()+.5);
+                    break shore;
+                }
+            }
+            if(row==190){
+                e.getServer().saveEverything(false,true,true);
+                done=true;
+            }
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.islands")){
+            int row=ticks-30;
+            if(row>=0 && row<10){
+                int cx=row<5?-1216>>4:-1424>>4,cz=row<5?-388>>4:-173>>4;
+                for(int i=-2;i<=2;i++)e.getServer().overworld().getChunk(cx+i,cz+row%5-2);
+            }
+            if(row==20)done=true;
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.weather")){
+            var level=e.getServer().overworld();
+            if(level.players().isEmpty()){ticks=0;return;}
+            if(ticks==20){
+                var p=level.players().getFirst();
+                p.setGameMode(GameType.SPECTATOR);
+                p.teleportTo(-746.5,91,-409.5);
+            }
+            if(ticks==160)level.setDayTime(6000);
+            if(ticks==320)level.setDayTime(24000);
+            if(ticks==480)done=true;
+            return;
+        }
+        boolean terrain=Boolean.getBoolean("bushify.qa.terrain");
+        int rows=terrain && !Boolean.getBoolean("bushify.qa.skipGrid")?16:0;
+        // Spread the height survey and chunk requests across ticks for ModernFix's watchdog.
+        if(ticks>=30 && ticks<30+rows){
+            sampleGrid(e.getServer().overworld(),ticks-30);
+            if(ticks==29+rows && Boolean.getBoolean("bushify.qa.gridOnly"))done=true;
+            return;
+        }
+        boolean confluence=terrain && Boolean.getBoolean("bushify.qa.confluence");
+        int surveyEnd=30+rows+(terrain?14:0)+(confluence?14:0)+sites.size();
+        if(ticks>=30+rows && ticks<30+rows+sites.size()){
+            var site=new ArrayList<>(sites.entrySet()).get(ticks-30-rows);
+            var p=site.getValue();
+            var world=e.getServer().overworld();
+            world.getChunkAt(p);
+            System.out.println("GEO_SITE "+site.getKey()+" "+p+" sea="+world.getBlockState(p.atY(world.getSeaLevel()-1)));
+            return;
+        }
+        if(ticks>=30+rows && ticks<surveyEnd){
+            int row=ticks-30-rows-sites.size();
+            int x=row<14?Integer.getInteger("bushify.qa.terrainX",5):-38;
+            int z=(row<14?Integer.getInteger("bushify.qa.terrainZ",-178):-229)+row%14;
+            for(int i=0;i<14;i++)e.getServer().overworld().getChunk(x+i,z);
+            return;
+        }
+        if(ticks==surveyEnd+180 && spring!=null){
             checkSpring(e.getServer().overworld());
             e.getServer().saveEverything(false,true,true);
             done=true;
             return;
         }
-        if(ticks!=30) return;
+        if(ticks!=surveyEnd) return;
         var level=e.getServer().overworld();
         var origin=level.getSharedSpawnPos();
         boolean cutting=level.getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("bushify","cutting/reed")).isPresent();
@@ -207,18 +330,191 @@ public class ConnectorProbe {
         System.out.println("FLOW_RESULT head="+spring+" pool="+pool+" length="+length+" width="+width+" wet="+columns+" spill="+spill+" ticks=180");
     }
     private void terrain(net.minecraft.server.level.ServerLevel level){
-        if(!Boolean.getBoolean("bushify.qa.skipGrid")) sampleGrid(level);
+        var depth=ResourceLocation.parse("minecraft:worldgen/density_function/overworld/depth.json");
+        System.out.println("TERRAIN_DEPTH "+level.getServer().getResourceManager().getResource(depth).orElseThrow().sourcePackId());
+
         checkValleys(level);
     }
-    private void sampleGrid(net.minecraft.server.level.ServerLevel level){
+    private final StringBuilder heights=new StringBuilder();
+    private void surveyRelief(net.minecraft.server.level.ServerLevel level,int slice){
+        var source=level.getChunkSource();
+        var state=source.randomState();
+        var gen=source.getGenerator();
+        if(slice==0){
+            state.router().depth().mapAll(fn->{if(fn instanceof bushify.Geography g)geo=g;return fn;});
+            if(geo==null)throw new AssertionError("Missing terrain adapter");
+        }
+        if(slice<64){
+            int z0=-5888+slice*64;
+            for(int z=z0;z<z0+64;z+=8)for(int x=-3072;x<1024;x+=8){
+                var p=new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,80,z);
+                double offset=geo.compute(p);
+                if(!Double.isFinite(offset) || offset<geo.minValue() || offset>geo.maxValue())
+                    throw new AssertionError("Invalid geography at "+x+","+z);
+                int y=(int)Math.round(128*(1+offset));
+                if(y<-256 || y>512)throw new AssertionError("Invalid offset");
+                heights.append(y).append(x==1016?'\n':',');
+                if(x%32!=0 || z%32!=0)continue;
+                int top=gen.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,level,state);
+                var b=gen.getBiomeSource().getNoiseBiome(x>>2,top>>2,z>>2,state.sampler());
+                grid.append(x).append(',').append(z).append(',').append(top).append(',')
+                    .append(b.unwrapKey().orElseThrow().location()).append('\n');
+            }
+            if(slice%8==7)System.out.println("MASSIF_SURVEY rows="+(slice+1)*8);
+            return;
+        }
+        if(slice==64){
+            try{
+                java.nio.file.Files.writeString(java.nio.file.Path.of("massif.csv"),heights);
+                java.nio.file.Files.writeString(java.nio.file.Path.of("ground.csv"),grid);
+            }catch(java.io.IOException e){throw new RuntimeException(e);}
+        }
+        loadSurvey(level);
+    }
+
+    private int requested;
+    // Fixed ground profiles shared with qa/earth_report.py, seed 25 in Homestead.
+    private static final int[][] EARTH_SITES={
+        {-2432,-4800},{-800,-4896},{96,-3136},
+        // Retest the previous fjord mouth across the whole 256 x 256 area.
+        {-512,-5120},{-384,-5120},{-512,-5248},{-384,-5248}
+    };
+    private long startedAt,previous,slowest;
+    private final List<ChunkPos> pending=new ArrayList<>();
+    private final List<ChunkPos> survey=new ArrayList<>();
+    private static final net.minecraft.server.level.TicketType<ChunkPos> SURVEY=
+        net.minecraft.server.level.TicketType.create("bushifyqa",Comparator.comparingLong(ChunkPos::toLong));
+
+    // Hold FULL tickets until the save, without blocking the server on missing chunks.
+    private void loadSurvey(net.minecraft.server.level.ServerLevel level){
+        var source=level.getChunkSource();
+        long now=System.nanoTime();
+        if(startedAt==0){
+            startedAt=previous=now;
+            System.out.println("SURVEY_START");
+        }
+        slowest=Math.max(slowest,now-previous);
+        previous=now;
+        if(now-startedAt>900_000_000_000L)throw new AssertionError("Survey stalled at "+requested);
+        pending.removeIf(pos->source.getChunkNow(pos.x,pos.z)!=null);
+        if(!pending.isEmpty())return;
+        if(requested>0)System.out.println("SURVEY_READY chunks="+requested+" ms="+(now-startedAt)/1000000+" maxGapMs="+slowest/1000000);
+        int regular=Boolean.getBoolean("bushify.qa.confluence")?392:196;
+        int extra=requested-regular;
+        boolean sites=Boolean.getBoolean("bushify.qa.sites");
+        if(extra==0 || (sites && extra>0 && extra%64==0)){
+            try{
+                level.getServer().saveEverything(false,true,true);
+            }finally{
+                for(var pos:survey)source.removeRegionTicket(SURVEY,pos,0,pos);
+            }
+            survey.clear();
+            if(!sites || extra==64*EARTH_SITES.length){
+                if(Boolean.getBoolean("bushify.qa.columns"))verifyRow=0;
+                else done=true;
+                return;
+            }
+        }
+        int x=requested<196?5:-38,z=(requested<196?-178:-229)+requested%196/14;
+        int width=14;
+        if(extra>=0){
+            int[] centre=EARTH_SITES[extra/64];
+            x=(centre[0]>>4)-4;
+            z=(centre[1]>>4)-4+extra%64/8;
+            width=8;
+        }
+        for(int i=0;i<width;i++){
+            var pos=new ChunkPos(x+i,z);
+            source.addRegionTicket(SURVEY,pos,0,pos);
+            survey.add(pos);
+            pending.add(pos);
+        }
+        requested+=width;
+    }
+    private int verifyRow=-1;
+    private void checkColumns(net.minecraft.server.level.ServerLevel level){
+        var source=level.getChunkSource();
+        var state=source.randomState();
+        if(verifyRow==0){
+            state.router().depth().mapAll(fn->{if(fn instanceof bushify.Geography g)geo=g;return fn;});
+            if(geo==null)throw new AssertionError("Missing terrain adapter");
+            if(geo.atlasSeed()!=Double.hashCode(geo.glacier().getValue(513,0,-941)))
+                throw new AssertionError("Atlas seed changed");
+        }
+        boolean earth=Boolean.getBoolean("bushify.qa.earth");
+        int step=earth?32:128;
+        int z=-5888+step*verifyRow;
+        for(int x=-3072;x<1024;x+=step){
+            double reference=geo.compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,0,z));
+            if(x%128==0 && z%128==0)for(int y:new int[]{80,-48,300,80}){
+                var p=new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,y,z);
+                if(Double.doubleToLongBits(geo.compute(p))!=Double.doubleToLongBits(reference))
+                    throw new AssertionError("Non-horizontal offset at "+p);
+            }
+            int top=source.getGenerator().getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,level,state);
+            grid.append(x).append(',').append(z).append(',').append(top).append(',')
+                .append(Math.round(128*(1+reference)));
+            if(earth){
+                var p=new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,0,z);
+                var b=source.getGenerator().getBiomeSource().getNoiseBiome(x>>2,top>>2,z>>2,state.sampler());
+                grid.append(',').append(geo.temperature().compute(p)).append(',').append(b.unwrapKey().orElseThrow().location())
+                    .append(',').append(geo.continents().compute(p)).append(',').append(Math.abs(geo.river().compute(p)))
+                    .append(',').append(geo.surface().compute(p)+.50375);
+            }
+            grid.append('\n');
+        }
+        if(++verifyRow==4096/step){
+            try{
+                java.nio.file.Files.writeString(java.nio.file.Path.of(earth?"earth.csv":"columns.csv"),grid.substring(grid.indexOf("\n")+1));
+            }catch(java.io.IOException e){throw new RuntimeException(e);}
+            System.out.println("COLUMNS_VERIFIED count="+verifyRow*verifyRow);
+            done=true;
+        }
+    }
+    private bushify.Geography geo;
+    private final Map<String,BlockPos> sites=new TreeMap<>();
+    private final Map<String,Double> scores=new HashMap<>();
+    private void geography(int x,int z,int height){
+        if(geo==null){grid.append(",,,,");return;}
+        var p=new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,80,z);
+        double h=geo.surface().compute(p),land=geo.continents().compute(p),temp=geo.temperature().compute(p);
+        double delta=128*(geo.compute(p)-h);
+        h+=.50375;
+        grid.append(',').append(land).append(',').append(temp).append(',').append(h).append(',').append(delta);
+        String kind=null;
+        if(land<0 && h>.02 && delta<-8 && height<62)kind="fjord";
+        if(land>.12 && h>.04 && h<.32 && delta<-9 && height<62)kind="lake";
+        if(land>.1 && h>.45 && delta<-10 && height>80)kind="valley";
+        if(land<-.015 && h<.15 && delta>10 && height>76)kind="coast";
+        if(kind!=null && Math.abs(delta)>scores.getOrDefault(kind,0.)){
+            scores.put(kind,Math.abs(delta));
+            sites.put(kind,new BlockPos(x,height,z));
+        }
+    }
+    private final StringBuilder grid=new StringBuilder(Boolean.getBoolean("bushify.qa.massif")?"x,z,height,biome\n":Boolean.getBoolean("bushify.qa.region")?"x,z,height,biome,land,temp,h,delta\n":"x,z,height\n");
+    private void sampleGrid(net.minecraft.server.level.ServerLevel level,int slice){
         var src=level.getChunkSource();
         var gen=src.getGenerator();
         var state=src.randomState();
-        StringBuilder grid=new StringBuilder("x,z,height\n");
-        for(int z=-2896;z<-2384;z+=4) for(int x=-128;x<384;x+=4){
+        boolean region=Boolean.getBoolean("bushify.qa.region");
+        if(region && slice==0)state.router().depth().mapAll(fn->{
+            if(fn instanceof bushify.Geography g)geo=g;
+            return fn;
+        });
+        int step=region?32:4;
+        int first=(region?-4352:-2896)+slice*8*step;
+        int left=region?-2048:-128;
+        for(int z=first;z<first+8*step;z+=step) for(int x=left;x<left+128*step;x+=step){
             int h=gen.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,level,state);
-            grid.append(x).append(',').append(z).append(',').append(h).append('\n');
+            grid.append(x).append(',').append(z).append(',').append(h);
+            if(region){
+                var biome=gen.getBiomeSource().getNoiseBiome(x>>2,h>>2,z>>2,state.sampler());
+                grid.append(',').append(biome.unwrapKey().orElseThrow().location());
+                geography(x,z,h);
+            }
+            grid.append('\n');
         }
+        if(slice!=15)return;
         try{
             java.nio.file.Files.writeString(java.nio.file.Path.of("terrain.csv"),grid);
         }catch(java.io.IOException e){throw new RuntimeException(e);}
@@ -240,6 +536,20 @@ public class ConnectorProbe {
             }
         }
         System.out.println("TERRAIN_RESULT chunks=196 starts="+starts+" villages="+villages);
+        if(Boolean.getBoolean("bushify.qa.confluence")){
+            int wet=0;
+            for(int z=-3664;z<-3440;z++)for(int x=-608;x<-384;x++){
+                var block=level.getBlockState(new BlockPos(x,62,z));
+                if(block.is(Blocks.WATER)||block.is(Blocks.ICE))wet++;
+            }
+            System.out.println("CONFLUENCE wet="+wet);
+        }
+        int minVillage=Integer.MAX_VALUE,maxVillage=Integer.MIN_VALUE;
+        for(int z=-2880;z<=-2816;z+=16)for(int x=208;x<=272;x+=16){
+            int h=gen.getBaseHeight(x+7,z+7,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,level,state);
+            minVillage=Math.min(minVillage,h);maxVillage=Math.max(maxVillage,h);
+        }
+        System.out.println("TERRAIN_VILLAGE range="+(maxVillage-minVillage)+" min="+minVillage+" max="+maxVillage);
         if(spring==null){
             int checks=0;
             for(int z=-181;z<-149 && spring==null && checks<60;z++)for(int x=-8;x<24 && spring==null && checks<60;x++){

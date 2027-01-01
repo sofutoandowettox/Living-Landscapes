@@ -25,7 +25,7 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         int x=ctx.origin().getX() & ~15,z=ctx.origin().getZ() & ~15;
         if(!late && w.getLevel().dimension()!=net.minecraft.world.level.Level.OVERWORLD) return false;
         if(!late && Countryside.RELIEF.get()==0) return false;
-        if(late && !Countryside.LANES.get() && !Countryside.TRAILS.get() && !Countryside.GLADES.get() && !Countryside.MOSAIC.get()) return false;
+        if(late && !Countryside.COAST.get() && !Countryside.LANES.get() && !Countryside.TRAILS.get() && !Countryside.GLADES.get() && !Countryside.MOSAIC.get() && !ForestFloor.enabled() && !Countryside.STREAMS.get() && !Countryside.FOREST.get()) return false;
         var plan=new FieldPlan(w.getSeed(),x,z,Countryside.CHANCE.get(),Countryside.SIZE.get(),Countryside.FREQUENCY.get());
 
         for(var s:w.getChunk(x>>4,z>>4).getAllReferences().keySet())
@@ -35,17 +35,25 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
         var b=w.getBiome(c);
         boolean nearFarm=plan.active && b.is(Countryside.FARMS)
                 && Math.abs(plan.cx-x-8)<plan.width+24 && Math.abs(plan.cz-z-8)<plan.length+24;
-        if(late && Downs.eligible(b,c.getY(),w.getSeaLevel()) && Downs.district(w.getSeed(),x+8,z+8)) return false;
+        boolean coast=late && !nearFarm && Countryside.COAST.get()
+                && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD && Shore.place(w,c);
+        if(late && b.is(BiomeTags.IS_OCEAN)){
+            boolean island=Countryside.MOSAIC.get() && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD
+                    && Mosaic.island(w,c);
+            return island || coast;
+        }
+        if(Countryside.RELIEF.get()>0 && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD
+                && !nearFarm && b.is(LAND) && !b.is(BiomeTags.IS_OCEAN) && !b.is(BiomeTags.IS_BEACH)
+                && !b.is(BiomeTags.IS_RIVER) && !b.is(Habitat.DRY) && c.getY()>=w.getSeaLevel()+5
+                && Cascade.place(w,x,z,late)) return true;
+        if(late && Downs.eligible(b,c.getY(),w.getSeaLevel()) && Downs.district(w.getSeed(),x+8,z+8)) return coast;
         if(late){
-            if(nearFarm || !(b.is(LAND) || b.is(Countryside.FARMS))) return false;
-            if(b.is(BiomeTags.IS_RIVER)) return Countryside.MOSAIC.get() && Mosaic.bank(w,r,c);
+            if(nearFarm || !(b.is(LAND) || b.is(Countryside.FARMS))) return coast;
+            if(b.is(BiomeTags.IS_RIVER)) return (Countryside.MOSAIC.get() && Mosaic.bank(w,r,c)) || coast;
             boolean woods=b.is(Habitat.WOODS) || b.is(Habitat.JUNGLE);
             boolean route=Countryside.LANES.get() && !woods && CountryLane.place(w,c);
-            return route || finish(w,r,c,woods);
+            return route || finish(w,r,c,woods) || coast;
         }
-        if(!nearFarm && b.is(LAND) && !b.is(BiomeTags.IS_OCEAN) && !b.is(BiomeTags.IS_BEACH)
-                && !b.is(BiomeTags.IS_RIVER) && !b.is(Habitat.DRY) && c.getY()>=w.getSeaLevel()+5
-                && Cascade.place(w,x,z)) return true;
         if(Connector.EXTERNAL) return false;
         if(b.is(BiomeTags.IS_MOUNTAIN) || b.is(BiomeTags.IS_BEACH)) return false;
         int chance=Countryside.RELIEF.get();
@@ -269,6 +277,10 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
             if(Connector.LIVING && Countryside.GLADES.get()) changed|=talus(w,c);
         }
         if(Countryside.TRAILS.get() && forest) changed|=trail(w,c);
+        if(Countryside.FOREST.get() && Countryside.AGES.get() && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD)
+            changed|=LeaningTree.extend(w,c);
+        if(forest && ForestFloor.enabled() && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD)
+            changed|=ForestFloor.place(w,c);
         if(!Countryside.GLADES.get()) return changed;
         if(r.nextDouble()<.2*Ecosystem.at(w.getBiome(c)).rock) changed|=outcrop(w,r,c,forest);
         if(r.nextInt(4)!=0) return changed;

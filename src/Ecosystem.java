@@ -39,8 +39,14 @@ enum Ecosystem {
         if(shore) return site.cold() || roll<75 ? Bushify.SEDGE.get():Bushify.IRIS.get();
         if(patch<.27 || band<.19) return null;
         return switch(this){
-            case JAPANESE -> shaded ? (patch>.61?Blocks.MOSS_CARPET:Blocks.FERN)
-                    : band>.69?Bushify.BELL.get():Bushify.LOW.get();
+            case JAPANESE -> {
+                // In the mountain forest, break up the fern carpet with moss and azalea thickets.
+                boolean mountain=p.getY()>=w.getSeaLevel()+30 && !site.dry();
+                if(mountain && band>.63 && patch>.57 && roll<32)
+                    yield roll<5?Blocks.FLOWERING_AZALEA:Blocks.AZALEA;
+                if(shaded)yield patch>(mountain?.48:.61)?Blocks.MOSS_CARPET:Blocks.FERN;
+                yield mountain && band<.48?Bushify.FERN.get():band>.69?Bushify.BELL.get():Bushify.LOW.get();
+            }
             case TUNDRA -> band<.52?null:patch>.72?Bushify.GRASS.get():Blocks.SHORT_GRASS;
             case TROPICAL -> shaded?Bushify.FERN.get():patch>.62?Bushify.HELICONIA.get():Bushify.BROMELIAD.get();
             case KARELIAN -> shaded || site.moisture()>.52

@@ -1,6 +1,6 @@
 """Run after build.py with the 1.21.1 Prism client installed."""
 from pathlib import Path
-import os,json,zipfile,tomllib
+import os,json,zipfile,tomllib,hashlib
 from plants import tile
 import harvest
 
@@ -8,12 +8,12 @@ lib = Path(os.environ["APPDATA"])/"PrismLauncher/libraries/net/minecraft/client"
 tall = {"field_sunflower","field_corn","reed","young_spruce","rhododendron","ivory_rhododendron"}
 plants = {"heliconia","bromeliad","red_oat_grass","savanna_aloe"} | tall | set(harvest.FLOWERS) | {"field_wheat","rapeseed","wild_lupine","feather_grass","yellow_iris","hazel","royal_fern","hanging_bough","bank_sedge","woodrush","ground_rose","woodland_rose","blooming_rose"}
 assets="assets/bushify/"
-with zipfile.ZipFile("build/bushify-2.1.0-beta.6.jar") as mod, zipfile.ZipFile(next(lib.glob("1.21.1-*/*-extra.jar"))) as mc:
+with zipfile.ZipFile("build/bushify-3.0.0-alpha.3.jar") as mod, zipfile.ZipFile(next(lib.glob("1.21.1-*/*-extra.jar"))) as mc:
     assert not mod.testzip()
     assert mod.read("icon.png")==Path("icon.png").read_bytes()
     assert not any("bushifyqa" in path.lower() for path in mod.namelist())
     meta=tomllib.loads(mod.read("META-INF/neoforge.mods.toml").decode())["mods"][0]
-    assert (meta["modId"],meta["version"])==("bushify","2.1.0-beta.6")
+    assert (meta["modId"],meta["version"])==("bushify","3.0.0-alpha.3")
     assert meta["displayName"]=="Living Landscapes"
     files={p:json.loads(mod.read(p)) for p in mod.namelist() if p.endswith(".json")}
     deps=tomllib.loads(mod.read("META-INF/neoforge.mods.toml").decode())["dependencies"]["bushify"]
@@ -28,13 +28,21 @@ with zipfile.ZipFile("build/bushify-2.1.0-beta.6.jar") as mod, zipfile.ZipFile(n
         assert json.loads(mc.read("data/minecraft/worldgen/placed_feature/"+original+".json"))["feature"]==v["feature"]
     road="data/bushify/neoforge/biome_modifier/village_roads.json"
     assert files[road]["biomes"]=="#minecraft:is_overworld"
+    assert files[road.replace("village_roads","wild_paths")]["biomes"]=="#bushify:surface_landscapes"
+    assert files[road.replace("village_roads","relief")]["biomes"]=="#bushify:landscapes"
+    assert len({tile("leaf_litter"+s) for s in ("","_1","_2","_3")})==4
     assert files[road]["step"]=="top_layer_modification"
     assert "bushify/VillageRoads.class" in mod.namelist()
     assert "bushify/RoadPlanner.class" in mod.namelist()
     pack="packs/living_landscapes/data/bushify/"
     wrap=files[pack+"lithostitched/worldgen_modifier/living_landscapes.json"]
     assert wrap["target_function"]=="tectonic:terrain_spline/offset/final"
-    assert wrap["wrapper_function"]["argument1"]=={"type":"lithostitched:wrapped_marker"}
+    def profile(wrapper):
+        assert wrapper["type"]=="minecraft:flat_cache"
+        column=wrapper["argument"]
+        assert column["type"]=="minecraft:cache_2d" and column["argument"]["type"]=="bushify:geography"
+        return column["argument"]
+    assert profile(wrap["wrapper_function"])["surface"]["argument1"]=={"type":"lithostitched:wrapped_marker"}
     assert not any(k.startswith("data/tectonic/") or "/noise_settings/" in k for k in files)
     assert json.loads(mod.read("packs/living_landscapes/pack.mcmeta"))["pack"]["pack_format"]==48
     for key in ["valley_axis","terraces","carved","contour","headroom","valley","living_relief"]:
@@ -50,7 +58,9 @@ with zipfile.ZipFile("build/bushify-2.1.0-beta.6.jar") as mod, zipfile.ZipFile(n
                 pts=obj["spline"]["points"]
                 assert all(a["location"]<b["location"] for a,b in zip(pts,pts[1:]))
             for name,val in obj.items():
-                if name!="noise":check_terrain(val)
+                if name in {"bushify:tributaries":("trunk","branch"),"bushify:geography":("glacier","basins","grain","trunk")}.get(obj.get("type"),()):
+                    assert pack+"worldgen/noise/"+val.split(":")[1]+".json" in files
+                elif name not in ("type","noise"):check_terrain(val)
         elif isinstance(obj,list):
             for val in obj:check_terrain(val)
         elif isinstance(obj,str) and obj.startswith("bushify:"):
@@ -59,6 +69,52 @@ with zipfile.ZipFile("build/bushify-2.1.0-beta.6.jar") as mod, zipfile.ZipFile(n
         if k.startswith(pack):check_terrain(obj)
         if k.startswith(pack+"worldgen/density_function/"):
             assert obj["type"]=="minecraft:flat_cache"
+    pack="packs/inland_relief/data/bushify/"
+    depth="data/minecraft/worldgen/density_function/overworld/depth.json"
+    inland=files["packs/inland_relief/"+depth]
+    vanilla=json.loads(mc.read(depth))
+    assert inland["argument1"]==vanilla["argument1"]
+    assert profile(inland["argument2"])["surface"]["argument1"]==vanilla["argument2"]
+    for fn in (inland["argument2"],wrap["wrapper_function"]):
+        g=profile(fn)
+        assert g["surface"]["argument2"]=="bushify:living_relief"
+        assert g["trunk"]=="bushify:gullies"
+        for field in ("spine","uplands","branch","glacier","basins","grain"):
+            assert g[field]=="bushify:"+("range_axis" if field=="spine" else field)
+    assert "bushify/Geography.class" in mod.namelist()
+    assert "bushify/PointCache.class" in mod.namelist()
+    assert "bushify/EarthAtlas.class" in mod.namelist()
+    atlas=mod.read("bushify/earth.bin")
+    assert len(atlas)==36*65536 and len({atlas[i:i+65536] for i in range(0,len(atlas),65536)})==36
+    assert hashlib.sha256(atlas).hexdigest()=="3b15e81a097579ee97ea31608bc105ac50775e6d680128d2d66218f9bf560112"
+    assert mod.read("META-INF/EARTH-NOTICE.txt")==Path("EARTH-NOTICE.txt").read_bytes()
+    assert "bushify/Shore.class" in mod.namelist()
+    assert "bushify/Atmosphere.class" in mod.namelist()
+    assert "bushify/mixin/BCLibFogMixin.class" in mod.namelist()
+    assert files["bushify.client.mixins.json"]["client"]==["BCLibFogMixin"]
+    for k,obj in files.items():
+        if k.startswith("packs/inland_relief/"):
+            assert "tectonic:" not in json.dumps(obj)
+            check_terrain(obj)
+    router=json.loads(mc.read("data/minecraft/worldgen/noise_settings/overworld.json"))["noise_router"]
+    for key in ["temperature","vegetation"]:
+        assert files[pack+"worldgen/density_function/"+key+".json"]["argument"]["argument"]==router[key]
+    rivers=files["packs/living_landscapes/data/bushify/lithostitched/worldgen_modifier/tributaries.json"]
+    assert rivers["target_function"]=="tectonic:noise/continent/ridges"
+    assert rivers["wrapper_function"]["argument"]["main"]=={"type":"lithostitched:wrapped_marker"}
+    assert rivers["wrapper_function"]["argument"]["continents"]=="tectonic:noise/raw_continents"
+    path=depth.replace("/depth.json","/ridges.json")
+    ridges=files["packs/inland_relief/"+path]["argument"]
+    assert ridges["main"]==json.loads(mc.read(path))["argument"]
+    assert "bushify/Tributaries.class" in mod.namelist()
+    assert ridges["continents"]=="minecraft:overworld/continents"
+    for channel in (ridges,rivers["wrapper_function"]["argument"]):
+        assert channel["type"]=="bushify:tributaries"
+        assert (channel["trunk"],channel["branch"])==("bushify:gullies","bushify:tributary")
+    for prefix in ["packs/living_landscapes/","packs/inland_relief/"]:
+        for key in ["trunk","branch","divide","uplands","ruggedness","living_relief","ranges"]:
+            assert prefix+"data/bushify/worldgen/density_function/"+key+".json" in files
+        assert not any(k.startswith(prefix) and any(t in k for t in ("/biome/","/structure_set/","/world_preset/")) for k in files)
     assert "bushify/Downs.class" in mod.namelist()
     assert "bushify/Farmstead.class" in mod.namelist()
     downs=files["data/bushify/tags/worldgen/biome/english_downs.json"]["values"]
@@ -95,6 +151,23 @@ with zipfile.ZipFile("build/bushify-2.1.0-beta.6.jar") as mod, zipfile.ZipFile(n
             assert name not in seen,name
             seen.add(name)
     print("Regional profiles:",len(tags),"unique biome IDs:",len(seen))
+    for key in ["rotten_stump","leaf_litter","bark_moss"]:
+        variants=files[assets+"blockstates/"+key+".json"]["variants"]
+        assert len(variants)==(4 if key=="bark_moss" else 1)
+        for entries in variants.values():
+            for e in entries:
+                model=files[assets+"models/"+e["model"].split(":")[1]+".json"]
+                for t in model["textures"].values():
+                    if t.startswith("bushify:"):
+                        assert key=="leaf_litter" and model["render_type"]=="minecraft:cutout"
+                        assert mod.read(assets+"textures/"+t.split(":")[1]+".png")==tile(t.split("/")[-1])
+                    elif not t.startswith("#"):assert "assets/minecraft/textures/"+t.split(":")[1]+".png" in mc.namelist()
+                for part in model["elements"]:
+                    assert all(0<=a<b<=16 for a,b in zip(part["from"],part["to"]))
+                    assert all(f["texture"][1:] in model["textures"] for f in part["faces"].values())
+        assert files[assets+"models/item/"+key+".json"]["parent"]=="bushify:block/"+key
+        assert files["data/bushify/loot_table/blocks/"+key+".json"]["pools"][0]["entries"][0]["name"]=="bushify:"+key
+        for lang in ["ru_ru","en_us"]: assert files[assets+"lang/"+lang+".json"]["block.bushify."+key]
     for id in sorted(plants):
         for lang in ["ru_ru","en_us"]:
             assert files[assets+"lang/"+lang+".json"]["block.bushify."+id]

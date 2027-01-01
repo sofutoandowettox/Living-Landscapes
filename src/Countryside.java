@@ -16,7 +16,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
     static final TagKey<Biome> FARMS=Habitat.tag("countryside");
     static final ModConfigSpec CONFIG;
     static final ModConfigSpec.IntValue CHANCE,ENGLISH,RELIEF,CASCADES,LEANING,FREQUENCY,FOREST_ARCH_CHANCE,SIZE,DENSITY,MEADOW_DENSITY;
-    static final ModConfigSpec.BooleanValue FOREST,AGES,STREAMS,TARNS,CRAGS,ARCHES,TUNNELS,TRAILS,ROADS,BRIDGES,LANES,WALLS,FORAGE,WATER,GLADES,REGIONS,MOSAIC,FARMSITES,STOCK;
+    static final ModConfigSpec.BooleanValue COAST,DEADWOOD,MOSS,LITTER,FUNGI,FOREST,AGES,STREAMS,TARNS,CRAGS,ARCHES,TUNNELS,TRAILS,ROADS,BRIDGES,LANES,WALLS,FORAGE,WATER,GLADES,REGIONS,MOSAIC,FARMSITES,STOCK;
     static {
         var b=new ModConfigSpec.Builder();
         CHANCE=b.comment("Chance per 224-block region, on suitable grassland only.").defineInRange("fieldChance",65,0,100);
@@ -24,6 +24,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
         STOCK=b.define("englishLivestock",true);
         ENGLISH=b.comment("English district coverage in temperate grasslands. 0 restores the previous field layout.").defineInRange("englishCountryside",44,0,100);
         RELIEF=b.comment("Chance per chunk to seed relief. Nine rolls share one 48x48 area. Zero disables relief and ponds.").defineInRange("reliefChance",14,0,100);
+        COAST=b.comment("Rock faces, boulders and driftwood along sea shores.").define("coastalDetails",true);
         MOSAIC=b.define("landscapeMosaic",true);
         REGIONS=b.define("regionalEcosystems",true);
         ROADS=b.define("villageRoads",true);
@@ -37,6 +38,10 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
         TARNS=b.define("hollowLakes",true);
         CRAGS=b.define("rockOutcrops",true);
         WATER=b.define("pondsAndFalls",true);
+        DEADWOOD=b.define("forestDeadwood",true);
+        MOSS=b.define("barkMoss",true);
+        LITTER=b.define("forestLitter",true);
+        FUNGI=b.define("mushroomGlades",true);
         FOREST=b.define("forestStructure",true);
         AGES=b.define("treeAgeVariation",true);
         GLADES=b.define("gladesAndSlopes",true);

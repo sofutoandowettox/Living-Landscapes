@@ -52,11 +52,13 @@ def decorate(jar,put,languages):
          ("regions_unexplored",["pine","redwood"])] for leaf in names)]})
     put(data+"tags/worldgen/biome/landscapes",{"values":[
         "#bushify:countryside","#bushify:regional","#minecraft:is_mountain","#minecraft:is_beach","minecraft:stony_shore","#bushify:woodlands","#bushify:meadows","#bushify:savannas","#bushify:jungles"]})
+    put(data+"tags/worldgen/biome/surface_landscapes",{"values":["#bushify:landscapes","#minecraft:is_ocean"]})
     for key,step in [("relief","underground_decoration"),("wild_paths","top_layer_modification"),("village_roads","top_layer_modification")]:
         put(data+"worldgen/configured_feature/"+key,{"type":"bushify:"+key,"config":{}})
         put(data+"worldgen/placed_feature/"+key,{"feature":"bushify:"+key,"placement":[]})
         put(data+"neoforge/biome_modifier/"+key,{"type":"neoforge:add_features",
-            "biomes":"#minecraft:is_overworld" if key=="village_roads" else "#bushify:landscapes","features":"bushify:"+key,"step":step})
+            "biomes":{"village_roads":"#minecraft:is_overworld","wild_paths":"#bushify:surface_landscapes",
+                      "relief":"#bushify:landscapes"}[key],"features":"bushify:"+key,"step":step})
     put(data+"worldgen/configured_feature/forest_arch",{"type":"bushify:forest_arch","config":{}})
     put(data+"worldgen/placed_feature/forest_arch",{"feature":"bushify:forest_arch","placement":[]})
     put(data+"neoforge/biome_modifier/forest_arch",{"type":"neoforge:add_features",

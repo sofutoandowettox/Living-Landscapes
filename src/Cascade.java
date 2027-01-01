@@ -24,13 +24,15 @@ final class Cascade {
     private static long priority(long worldSeed,int x,int z){
         return FieldPlan.mix(worldSeed^x*73428767L^z*912931L^0x3721abL);
     }
-    static boolean place(WorldGenLevel w,int x,int z){
+    static boolean place(WorldGenLevel w,int x,int z,boolean late){
         long seed=priority(w.getSeed(),x,z);
         boolean water=Countryside.WATER.get() && !Connector.WATER;
         int chance=water && Countryside.STREAMS.get()?Countryside.CASCADES.get():0;
         boolean stream=selected(w.getSeed(),x,z,seed,chance);
-        boolean lake=water && Countryside.TARNS.get() && Math.floorMod(seed>>>12,100)<14;
-        boolean crag=Countryside.CRAGS.get() && Math.floorMod(seed>>>22,100)<24;
+        // Trees can replace flowing water. Choose the channel after vegetation, never clear tree blocks.
+        if(late!=stream)return false;
+        boolean lake=!late && water && Countryside.TARNS.get() && Math.floorMod(seed>>>12,100)<14;
+        boolean crag=!late && Countryside.CRAGS.get() && Math.floorMod(seed>>>22,100)<24;
         if(!stream && !lake && !crag) return false;
         Cascade c=new Cascade(w,x,z,seed);
         int low=Arrays.stream(c.height).min().getAsInt(),high=Arrays.stream(c.height).max().getAsInt();
@@ -76,6 +78,10 @@ final class Cascade {
         for(var r:runs)if(plan(r))return true;
         return false;
     }
+    private boolean open(BlockPos p){
+        var b=w.getBlockState(p);
+        return b.isAir() || b.is(Blocks.SHORT_GRASS) || b.is(Blocks.FERN) || b.is(Blocks.SNOW);
+    }
     // Fit shelves to the actual profile. Limit excavation and never raise the stream bed.
     private boolean plan(Run r){
         var side=r.dir.getClockWise();
@@ -118,8 +124,8 @@ final class Cascade {
             int h=top(p);
             if(h<p.getY() || h-p.getY()>(bowl.contains(p)?5:3))return false;
             for(int k=p.getY()-2;k<=Math.max(h,e.getValue());k++)
-                if(k<=h?!rock(p.atY(k)):!w.isEmptyBlock(p.atY(k)))return false;
-            if(!w.isEmptyBlock(p.atY(h+1)))return false;
+                if(k<=h?!rock(p.atY(k)):!open(p.atY(k)))return false;
+            if(!open(p.atY(h+1)))return false;
             for(var d:DIR){
                 var q=p.relative(d);
                 if(wet.containsKey(q))continue;
@@ -141,7 +147,7 @@ final class Cascade {
         }
         for(var p:banks)put(p,stone(p));
         for(var p:wet.keySet()){
-            for(int h=top(p);h>p.getY();h--)put(p.atY(h),Blocks.AIR);
+            for(int h=top(p)+1;h>p.getY();h--)put(p.atY(h),Blocks.AIR);
             put(p.below(),bowl.contains(p)?Blocks.GRAVEL:Blocks.ANDESITE);
         }
         for(var p:hood)put(p,stone(p));

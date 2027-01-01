@@ -2,6 +2,8 @@ package bushify;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.biome.Biomes;
 
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -17,6 +19,49 @@ final class Mosaic {
         if(!Woodland.soil(w.getBlockState(p.below())) || !(state.isAir() || state.is(Blocks.SHORT_GRASS))) return null;
         return p;
     }
+    // Ocean biome tags survive terrain uplift. Decorate dry columns without changing the biome.
+    static boolean island(WorldGenLevel w,BlockPos c){
+        int x=c.getX(),z=c.getZ(),sea=w.getSeaLevel();
+        if(c.getY()<sea && w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x-6,z-6)<=sea
+                && w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x+6,z+6)<=sea
+                && w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x-6,z+6)<=sea
+                && w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x+6,z-6)<=sea)return false;
+        long seed=w.getSeed()^0x704e21L;
+        var r=RandomSource.create(FieldPlan.mix(seed^x*73428767L^z*912931L));
+        var routes=Countryside.ROADS.get() && w.getLevel().getServer().getWorldData().worldGenOptions().generateStructures()
+                ? VillageRoads.links(w,x,z):java.util.List.<VillageRoads.Link>of();
+        boolean trees=Countryside.FOREST.get() && Countryside.AGES.get();
+        boolean changed=false;
+        for(int i=0;i<256;i++){
+            int u=x-8+(i&15),v=z-8+(i>>4);
+            var p=surface(w,u,v);
+            if(p==null || p.getY()<=sea || !w.isEmptyBlock(p) || !w.isEmptyBlock(p.above())
+                    || routes.stream().anyMatch(link->link.near(u,v,4)))continue;
+            var b=w.getBiome(p);
+            if(!b.is(BiomeTags.IS_OCEAN))continue;
+            boolean cold=b.is(Biomes.COLD_OCEAN) || b.is(Biomes.DEEP_COLD_OCEAN)
+                    || b.is(Biomes.FROZEN_OCEAN) || b.is(Biomes.DEEP_FROZEN_OCEAN);
+            boolean shore=p.getY()<=sea+2 || Woodland.bank(w,p);
+            double grove=Connector.noise(seed,u,v,26);
+            double patch=Connector.noise(~seed,u,v,6);
+            if(trees && !shore && grove>.32 && Math.abs(u-x)<=4 && Math.abs(v-z)<=4
+                    && r.nextDouble()<.058*grove && w.getHeight(Heightmap.Types.MOTION_BLOCKING,u,v)==p.getY()
+                    && routes.stream().noneMatch(link->link.near(u,v,7))){
+                var tree=cold?new LocalTree(Blocks.SPRUCE_LOG,Blocks.SPRUCE_LEAVES,true)
+                        :new LocalTree(Blocks.OAK_LOG,Blocks.OAK_LEAVES,false);
+                var age=r.nextDouble()<.37?LeaningTree.Age.YOUNG:LeaningTree.Age.MATURE;
+                if(LeaningTree.vintage(w,r,p,tree,age)){changed=true;continue;}
+            }
+            if(r.nextDouble()>.035+.48*patch*patch)continue;
+            Block plant=shore?Bushify.SEDGE.get():patch>.68 && r.nextInt(5)==0?Bushify.HAZEL.get()
+                    :grove>.5 && cold?(r.nextBoolean()?Blocks.FERN:Bushify.GRASS.get())
+                    :r.nextInt(7)==0?Bushify.YARROW.get():Blocks.SHORT_GRASS;
+            var state=plant.defaultBlockState();
+            if(state.canSurvive(w,p))changed|=w.setBlock(p,state,2);
+        }
+        return changed;
+    }
+
     static boolean place(WorldGenLevel w,RandomSource r,BlockPos c,boolean forest){
         if(!forest){
             if(Ecosystem.at(w.getBiome(c))!=Ecosystem.PASTURE || r.nextInt(36)!=0) return false;

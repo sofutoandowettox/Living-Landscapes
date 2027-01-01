@@ -35,7 +35,7 @@ def read_region(world,layer,x,z):
         size=int.from_bytes(f.read(4),"big")
         assert f.read(1)==bytes([2])
         return read_chunk(zlib.decompress(f.read(size-1)))
-def block(c,x,y,z):
+def block_entry(c,x,y,z):
     s=next(s for s in c[b"sections"] if s[b"Y"]==y//16)[b"block_states"]
     palette=s[b"palette"]
     bits=max(4,(len(palette)-1).bit_length())
@@ -43,4 +43,40 @@ def block(c,x,y,z):
     n=64//bits
     k=i//n*8
     word=int.from_bytes(s.get(b"data",b"")[k:k+8],"big")
-    return palette[(word>>(bits*(i%n)))&((1<<bits)-1)][b"Name"].decode().removeprefix("minecraft:")
+    return palette[(word>>(bits*(i%n)))&((1<<bits)-1)]
+
+def block(c,x,y,z):
+    return block_entry(c,x,y,z)[b"Name"].decode().removeprefix("minecraft:")
+
+
+def largest_patch(mask):
+    import numpy as np
+    # Four-neighbour connectivity excludes diagonal contacts.
+    labels=np.zeros_like(mask,dtype=int)
+    areas=[0]
+    for z,x in zip(*np.nonzero(mask)):
+        if labels[z,x]:continue
+        q=[(z,x)]
+        labels[z,x]=len(areas)
+        for a,b in q:
+            for i,j in [(a+1,b),(a-1,b),(a,b+1),(a,b-1)]:
+                if 0<=i<mask.shape[0] and 0<=j<mask.shape[1] and mask[i,j] and not labels[i,j]:
+                    q.append((i,j))
+                    labels[i,j]=len(areas)
+        areas.append(len(q))
+    assert sum(areas)==mask.sum()
+    return labels==np.argmax(areas) if len(areas)>1 else mask.copy()
+
+
+def section_ids(st):
+    import numpy as np
+    names=st[b"palette"]
+    if len(names)==1:
+        ids=np.zeros((16,16,16),dtype=int)
+    else:
+        bits=max(4,(len(names)-1).bit_length())
+        n=64//bits
+        words=np.frombuffer(st[b"data"],dtype=">u8")
+        idx=np.arange(4096,dtype=np.uint64)
+        ids=((words[idx//n]>>((idx%n)*bits))&((1<<bits)-1)).reshape(16,16,16)
+    return ids

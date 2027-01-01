@@ -64,7 +64,10 @@ def tile(name):
     def dot(x,y,c):
         if 0<=x<16 and 0<=y<16:
             pixels[y][x]=bytes.fromhex(c)+b"\xff"
-    if name in EXOTICS:
+    if name.startswith("leaf_litter"):
+        from forest_floor import litter
+        litter(int(name[-1]) if name[-1].isdigit() else 0,dot)
+    elif name in EXOTICS:
         exotic(name,dot,rng)
     elif name in harvest.FLOWERS or name in harvest.ITEMS or "_stage" in name:
         harvest.draw_crop(name,dot)

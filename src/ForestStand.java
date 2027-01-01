@@ -40,12 +40,19 @@ public record ForestStand(Holder<PlacedFeature> replacement) implements BiomeMod
         int index=features.indexOf(original);
         if(index>=0 && !features.contains(replacement))features.set(index,replacement);
     }
+    // A broad forest core can span multiple adjacent biomes. Keep the existing openings at the rim.
+    public static double core(long seed,int x,int z){
+        int u=x+(int)(164*(Connector.noise(seed^0x21e31L,x,z,207)-.5));
+        int v=z+(int)(164*(Connector.noise(seed^0x46df9L,x,z,181)-.5));
+        double t=.76*Connector.noise(seed^0x5cd712L,u,v,640)+.24*Connector.noise(seed^0xadca1L,x,z,179);
+        return Math.clamp((t-.44)*4.6,0,1);
+    }
     // Continuous across chunk boundaries. Warp the large clearings with shorter edge noise.
     public static double open(long seed,int x,int z){
         int u=x+(int)(24*(Connector.noise(seed^12337,x,z,28)-.5));
         int v=z+(int)(24*(Connector.noise(seed^67261,x,z,33)-.5));
         double t=.77*Connector.noise(seed^0x75c19aL,u,v,48)+.23*Connector.noise(seed^0x3d112aL,x,z,14);
-        return Math.clamp((t-.44)*3.25,0,1);
+        return Math.clamp((t-.44-.19*core(seed,x,z))*3.25,0,1);
     }
     public static final class Canopy extends PlacementModifier {
         static final MapCodec<Canopy> CODEC=PlacedFeature.CODEC.fieldOf("original").xmap(Canopy::new,c->c.original);

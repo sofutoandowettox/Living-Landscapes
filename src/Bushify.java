@@ -16,6 +16,7 @@ import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.phys.shapes.*;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.*;
@@ -28,6 +29,9 @@ public final class Bushify {
     static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE,"bushify");
     static final DeferredHolder<ParticleType<?>,SimpleParticleType> FIREFLY =
             PARTICLES.register("firefly", () -> new SimpleParticleType(false) {});
+    static final DeferredBlock<ForestDecor.Stump> STUMP=BLOCKS.register("rotten_stump",ForestDecor.Stump::new);
+    static final DeferredBlock<ForestDecor.Moss> MOSS=BLOCKS.register("bark_moss",ForestDecor.Moss::new);
+    static final DeferredBlock<ForestDecor.Litter> LITTER=BLOCKS.register("leaf_litter",ForestDecor.Litter::new);
     static final DeferredBlock<Shrub> ALOE=shrub("savanna_aloe");
     static final DeferredBlock<Shrub> OAT=shrub("red_oat_grass");
     static final DeferredBlock<Shrub> HELICONIA=shrub("heliconia");
@@ -95,13 +99,28 @@ public final class Bushify {
         return block;
     }
 
+    static ModConfigSpec.DoubleValue MIST,TINT;
+    static ModConfigSpec.BooleanValue SURF;
+
     public Bushify(IEventBus bus, net.neoforged.fml.ModContainer container) {
         ForestStand.register(bus);
+        var densities=DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE,"bushify");
+        densities.register("tributaries",()->Tributaries.CODEC.codec());
+        densities.register("geography",()->Geography.CODEC.codec());
+        densities.register(bus);
         Connector.report();
         bus.addListener(Connector::terrainPack);
         FEATURES.register("village_roads", VillageRoads::new);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, Countryside.CONFIG);
+        var client=new ModConfigSpec.Builder();
+        SURF=client.comment("Sea spray and foam at exposed shores.").define("shoreSpray",true);
+        MIST=client.comment("Morning mist and humid haze. Zero keeps the original visibility.").defineInRange("mistStrength",1.,0.,1.);
+        TINT=client.comment("Climate tint of distant scenery. Zero keeps the original fog colour.").defineInRange("tintStrength",1.,0.,1.);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT,client.build());
         FEATURES.register("countryside", Countryside::new);
+        ITEMS.registerSimpleBlockItem(STUMP);
+        ITEMS.registerSimpleBlockItem(MOSS);
+        ITEMS.registerSimpleBlockItem(LITTER);
         ITEMS.registerSimpleBlockItem(BOUGH);
         ITEMS.registerSimpleBlockItem(REED);
         PARTICLES.register(bus);
@@ -123,6 +142,7 @@ public final class Bushify {
             e.accept(GREENS.get()); e.accept(SUN_SEED.get());
         }
         if (e.getTabKey().location().toString().equals("minecraft:natural_blocks")) {
+            e.accept(STUMP.get()); e.accept(MOSS.get()); e.accept(LITTER.get());
             e.accept(ALOE.get()); e.accept(OAT.get()); e.accept(HELICONIA.get()); e.accept(BROMELIAD.get());
             e.accept(LOW.get()); e.accept(HIGH.get()); e.accept(BLOOM.get());
             e.accept(GRASS.get()); e.accept(SEDGE.get());

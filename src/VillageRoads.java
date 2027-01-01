@@ -95,6 +95,10 @@ public final class VillageRoads extends Feature<NoneFeatureConfiguration> {
         public boolean sideways(){return Math.abs(endX-x)>Math.abs(endZ-z);}
         public int start(){return sideways()?x:z;}
         public int end(){return sideways()?endX:endZ;}
+        boolean near(int x,int z,int margin){
+            int u=sideways()?z:x,v=sideways()?x:z;
+            return v>=start() && v<=end() && Math.abs(u-middle(v))<=margin;
+        }
         public int middle(int v){
             double t=(v-start())/(double)(end()-start());
             double bend=Math.sin(t*Math.PI)*(5*Math.sin(v*.034)+3*Math.cos(v*.061));

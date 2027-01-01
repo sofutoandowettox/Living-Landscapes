@@ -44,7 +44,7 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
         return false;
     }
 
-    private enum Age { YOUNG, MATURE, OLD }
+    enum Age { YOUNG, MATURE, OLD }
     private static boolean ageGroup(WorldGenLevel w,int x,int z){
         long seed=w.getSeed();
         var r=RandomSource.create(FieldPlan.mix(seed^x*73428767L^z*912931L^0x871bcL));
@@ -69,7 +69,38 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
         }
         return placed>0;
     }
-    private static boolean vintage(WorldGenLevel w,RandomSource r,BlockPos root,LocalTree tree,Age age){
+    // Fill breaks between neighbouring stands after native vegetation, inside this chunk only.
+    static boolean extend(WorldGenLevel w,BlockPos c){
+        long seed=w.getSeed();
+        int x=c.getX(),z=c.getZ();
+        double core=ForestStand.core(seed,x,z);
+        var biome=w.getBiome(c);
+        boolean edge=!biome.is(Habitat.WOODS);
+        if(core<(edge?.74:.29) || c.getY()>w.getSeaLevel()+96 || biome.is(Habitat.DRY)
+                || biome.is(Habitat.WET) || biome.is(Habitat.JUNGLE) || biome.is(BiomeTags.IS_BEACH)
+                || edge && !biome.is(Habitat.MEADOW))return false;
+        var site=Connector.sample(w,c);
+        if(site.dry() || edge && (site.moisture()<.49 || site.cold()))return false;
+        var routes=Countryside.ROADS.get() && w.getLevel().getServer().getWorldData().worldGenOptions().generateStructures()
+                ? VillageRoads.links(w,x,z):java.util.List.<VillageRoads.Link>of();
+        var r=RandomSource.create(FieldPlan.mix(seed^x*73428767L^z*912931L^0x89d7aaL));
+        int goal=(int)(core*(edge?4:6)+r.nextDouble()),placed=0;
+        for(int i=0;i<16 && placed<goal;i++){
+            int u=x-3+r.nextInt(7),v=z-3+r.nextInt(7);
+            int y=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,u,v);
+            if(y<=w.getSeaLevel() || y+22>=w.getMaxBuildHeight() || ForestStand.open(seed,u,v)>.62
+                    || w.getHeight(Heightmap.Types.MOTION_BLOCKING,u,v)>y+1
+                    || routes.stream().anyMatch(link->link.near(u,v,6)))continue;
+            var p=new BlockPos(u,y,v);
+            if(!w.getBiome(p).equals(biome) || !Woodland.soil(w.getBlockState(p.below())) || Woodland.bank(w,p))continue;
+            Age age=r.nextFloat()<.24?Age.YOUNG:!edge && r.nextInt(5)==0?Age.OLD:Age.MATURE;
+            if(vintage(w,r,p,LocalTree.at(w,p),age))placed++;
+        }
+        if(placed>0 && Boolean.getBoolean("bushify.qa.region"))
+            System.out.println("FOREST_CORE x="+x+" z="+z+" trees="+placed+" edge="+edge);
+        return placed>0;
+    }
+    static boolean vintage(WorldGenLevel w,RandomSource r,BlockPos root,LocalTree tree,Age age){
         boolean pine=tree.pine(),old=age==Age.OLD,young=age==Age.YOUNG;
         int height=switch(age){
             case YOUNG -> 2+r.nextInt(3)+(pine?1:0);
