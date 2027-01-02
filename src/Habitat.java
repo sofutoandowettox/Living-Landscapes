@@ -74,7 +74,7 @@ final class Habitat extends Feature<NoneFeatureConfiguration> {
                 else if(biome.is(MEADOW)) plant=Connector.nativePlant(world,p,climate,climate.cold()?Bushify.BELL.get():Bushify.YARROW.get());
                 else continue;
             } else continue;
-            var state=plant.defaultBlockState();
+            var state=WindGrass.wild(plant,world,p);
             if(!state.canSurvive(world,p)) continue;
             if(plant instanceof DoublePlantBlock) {
                 if(!world.isEmptyBlock(p.above())) continue;

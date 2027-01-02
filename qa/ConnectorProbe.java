@@ -44,14 +44,43 @@ public class ConnectorProbe {
             observed=true;
         }
     }
+    private static final BlockPos WALL=new BlockPos(150,211,-3358);
+    private static void checkLanterns(Level level){
+        var id=BuiltInRegistries.BLOCK.getKey(level.getBlockState(WALL).getBlock());
+        var tile=level.getBlockEntity(WALL);
+        if(!id.toString().equals("amendments:wall_lantern") || tile==null
+                || !level.getBlockState(WALL.east(2)).is(Blocks.LANTERN)
+                || level.getBlockEntity(WALL.east(2))!=null
+                || BuiltInRegistries.BLOCK_ENTITY_TYPE.containsKey(ResourceLocation.parse("immersivewind:lantern")))
+            throw new AssertionError("Unexpected lantern registration "+id+" "+tile);
+        System.out.println("LANTERNS_OK client="+level.isClientSide()+" wall="+id+" tile="+tile.getClass().getName());
+    }
+    private void checkIcons(Minecraft c){
+        for(String id:List.of("ground_rose","woodland_rose","blooming_rose","hazel","rhododendron","ivory_rhododendron","young_spruce","royal_fern")){
+            var stack=BuiltInRegistries.ITEM.get(ResourceLocation.parse("bushify:"+id)).getDefaultInstance();
+            var model=(net.neoforged.neoforge.client.extensions.IBakedModelExtension)c.getItemRenderer().getModel(stack,null,null,0);
+            var gui=model.applyTransform(net.minecraft.world.item.ItemDisplayContext.GUI,new com.mojang.blaze3d.vertex.PoseStack(),false);
+            var hand=model.applyTransform(net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,new com.mojang.blaze3d.vertex.PoseStack(),false);
+            var random=net.minecraft.util.RandomSource.create(1);
+            var quads=gui.getQuads(null,null,random);
+            int parts=hand.getQuads(null,null,random).size();
+            System.out.println("ICON_CHECK "+id+" gui="+quads.size()+" hand="+parts+" sprite="+gui.getParticleIcon().contents().name());
+            if(quads.size()!=1 || parts<2 || !gui.getParticleIcon().contents().name().getNamespace().equals("bushify"))
+                throw new AssertionError("Invalid GUI or hand model for "+id);
+        }
+    }
+    private String freshWorld;
+    private volatile boolean gallery;
+    private int frames;
     void client(ClientTickEvent.Post e){
         var c=Minecraft.getInstance();
         if (!started && c.screen!=null && c.getOverlay()==null){
             started=true;
+            if(Boolean.getBoolean("bushify.qa.icons"))checkIcons(c);
             c.options.pauseOnLostFocus=false;
             c.options.renderDistance().set(4);
             c.options.simulationDistance().set(5);
-            String n="Bushify"+System.currentTimeMillis();
+            String n=freshWorld="Bushify"+System.currentTimeMillis();
             c.execute(()->c.createWorldOpenFlows().createFreshLevel(n,
                 new LevelSettings(n,GameType.CREATIVE,false,Difficulty.NORMAL,true,new GameRules(),WorldDataConfiguration.DEFAULT),
                 new WorldOptions(Long.getLong("bushify.qa.seed",25L),true,false), a -> a.registryOrThrow(Registries.WORLD_PRESET)
@@ -67,16 +96,171 @@ public class ConnectorProbe {
             bushify.Atmosphere.fog(fog);
             bushify.Atmosphere.color(col);
             System.out.println("WEATHER_SAMPLE t="+c.level.getDayTime()+" pos="+pos+" sky="+c.level.getBrightness(LightLayer.SKY,pos)
-                    +" near="+fog.getNearPlaneDistance()+" red="+col.getRed()+" blue="+col.getBlue());
+                    +" biome="+c.level.getBiome(pos).unwrapKey()+" near="+fog.getNearPlaneDistance()+" red="+col.getRed()+" blue="+col.getBlue());
+        }
+        if(gallery && !done && c.player!=null && c.screen==null){
+            c.options.hideGui=true;
+            if(frames==0)c.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+            int capture=Integer.getInteger("bushify.qa.captureTicks",140);
+            if(frames==capture-10 && Boolean.getBoolean("bushify.qa.lanterns"))checkLanterns(c.level);
+            if(++frames==capture)net.minecraft.client.Screenshot.grab(c.gameDirectory,c.getMainRenderTarget(),msg->System.out.println(msg));
+            if(frames>=capture+20)done=true;
         }
         if(done && c.level!=null){
             c.level.disconnect();
             c.disconnect();
         } else if(done && !c.hasSingleplayerServer()) c.stop();
     }
+    // Exercise both materials in the disposable QA world, independently of village placement.
+    private void checkBridge(net.minecraft.server.level.ServerLevel level){
+        if(!level.getServer().getWorldData().getLevelName().equals(freshWorld))throw new AssertionError("Expected disposable QA world");
+        try{
+            var type=Class.forName("bushify.RoadPlanner");
+            var ctor=type.getDeclaredConstructors()[0];
+            var stone=type.getDeclaredField("masonry");
+            var run=type.getDeclaredMethod("run",bushify.VillageRoads.Link.class);
+            ctor.setAccessible(true);stone.setAccessible(true);run.setAccessible(true);
+            var spawn=level.getSharedSpawnPos();
+            int x=spawn.getX()&~15,z=spawn.getZ()&~15,y=level.getSeaLevel();
+            for(boolean masonry:new boolean[]{false,true}){
+                for(int u=0;u<16;u++)for(int v=0;v<16;v++){
+                    int a=x+u,b=z+v;
+                    int top=level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,a,b);
+                    for(int h=Math.max(y+3,top);h>=y-5;h--){
+                        Block block=h>=y?Blocks.AIR:h==y-5?Blocks.GRAVEL:v<2?Blocks.SAND:v>13?Blocks.RED_SAND:Blocks.WATER;
+                        level.setBlock(new BlockPos(a,h,b),block.defaultBlockState(),2);
+                    }
+                }
+                var road=ctor.newInstance(level,x,z,false,List.of());
+                stone.setBoolean(road,masonry);
+                run.invoke(road,new bushify.VillageRoads.Link(x+8,z-1,x+8,z+16));
+                int lamps=0,braces=0,rails=0;
+                for(int v=0;v<16;v++){
+                    int walk=0;
+                    for(int u=0;u<16;u++){
+                        var p=new BlockPos(x+u,y,z+v);
+                        var deck=level.getBlockState(p);
+                        var below=level.getBlockState(p.below());
+                        if(v<2 || v>13){
+                            if(below.is(Blocks.DIRT_PATH)||below.is(Blocks.COARSE_DIRT))throw new AssertionError("Dirt on sand");
+                            if(below.is(Blocks.SANDSTONE)||below.is(Blocks.CUT_SANDSTONE)||below.is(Blocks.SMOOTH_SANDSTONE)||
+                               below.is(Blocks.RED_SANDSTONE)||below.is(Blocks.CUT_RED_SANDSTONE)||below.is(Blocks.SMOOTH_RED_SANDSTONE))walk++;
+                        }else if(!deck.isAir() && level.isEmptyBlock(p.above()) && level.isEmptyBlock(p.above(2)))walk++;
+                        if(level.getBlockState(p.above(2)).is(Blocks.LANTERN))lamps++;
+                        if(below.is(masonry?Blocks.STONE_BRICK_STAIRS:Blocks.DARK_OAK_STAIRS) && !below.getFluidState().isEmpty())braces++;
+                        var post=level.getBlockState(p.above());
+                        if(post.is(masonry?Blocks.STONE_BRICK_WALL:Blocks.SPRUCE_FENCE)){
+                            var connected=Block.updateFromNeighbourShapes(post,level,p.above());
+                            if(connected.equals(post.getBlock().defaultBlockState()))throw new AssertionError("Detached rail "+p);
+                            rails++;
+                        }
+                    }
+                    if(walk<3)throw new AssertionError("Narrow crossing at "+v+" width "+walk);
+                }
+                System.out.println("BRIDGE_CHECK masonry="+masonry+" lamps="+lamps+" braces="+braces+" rails="+rails);
+                if(lamps<2 || braces<4 || rails<12)throw new AssertionError("Missing details");
+            }
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    }
     void server(ServerTickEvent.Post e){
         if(done)return;
         ++ticks;
+        if(ticks==25 && Boolean.getBoolean("bushify.qa.caves")){
+            var server=e.getServer();
+            var tab=BuiltInRegistries.CREATIVE_MODE_TAB.get(ResourceLocation.parse("bushify:landscapes"));
+            tab.buildContents(new net.minecraft.world.item.CreativeModeTab.ItemDisplayParameters(
+                server.overworld().enabledFeatures(),true,server.registryAccess()));
+            long expected=BuiltInRegistries.ITEM.keySet().stream().filter(k->k.getNamespace().equals("bushify")).count();
+            if(expected==0 || tab.getDisplayItems().size()!=expected)throw new AssertionError("Incomplete tab");
+            System.out.println("TAB_OK count="+expected);
+        }
+        String view=System.getProperty("bushify.qa.view");
+        if(view!=null){
+            var level=e.getServer().overworld();
+            if(ticks<70 || gallery || level.players().isEmpty())return;
+            if(!e.getServer().getWorldData().getLevelName().equals(freshWorld))throw new AssertionError("Expected disposable QA world");
+            var player=level.players().getFirst();
+            if(Boolean.getBoolean("bushify.qa.vision"))
+                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.NIGHT_VISION,1200,0,false,false));
+            if(Boolean.getBoolean("bushify.qa.lanterns")){
+                var id=ResourceLocation.parse("amendments:wall_lantern");
+                var wall=BuiltInRegistries.BLOCK.get(id).defaultBlockState().setValue(
+                        net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING,net.minecraft.core.Direction.NORTH);
+                level.setBlock(WALL.south(),Blocks.OAK_LOG.defaultBlockState(),3);
+                level.setBlock(WALL,wall,3);
+                level.setBlock(WALL.east(2).above(),Blocks.OAK_LOG.defaultBlockState(),3);
+                level.setBlock(WALL.east(2),Blocks.LANTERN.defaultBlockState().setValue(LanternBlock.HANGING,true),3);
+                checkLanterns(level);
+            }
+            String[] pos=view.split(",");
+            // Optional camera light for documenting dark caverns in the disposable world.
+            if(Boolean.getBoolean("bushify.qa.light")){
+                var light=BlockPos.containing(Double.parseDouble(pos[0]),Double.parseDouble(pos[1])+1,Double.parseDouble(pos[2]));
+                for(var p:new BlockPos[]{light,light.east(4),light.east(6).south(3)})
+                    if(level.isEmptyBlock(p))level.setBlock(p,Blocks.LIGHT.defaultBlockState(),2);
+            }
+            player.setGameMode(GameType.SPECTATOR);
+            level.setDayTime(2500L);
+            player.teleportTo(level,Double.parseDouble(pos[0]),Double.parseDouble(pos[1]),Double.parseDouble(pos[2]),
+                    Float.parseFloat(pos[3]),Float.parseFloat(pos[4]));
+            gallery=true;
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.botanica")){
+            var level=e.getServer().overworld();
+            if(ticks<70 || gallery || level.players().isEmpty())return;
+            if(!e.getServer().getWorldData().getLevelName().equals(freshWorld))throw new AssertionError("Expected disposable QA world");
+            var player=level.players().getFirst();
+            var centre=player.blockPosition().atY(230);
+            player.setGameMode(GameType.SPECTATOR);
+            level.setDayTime(3200L);
+            String[] plants={"maidenhair","spleenwort","liverwort","mycena"};
+            for(int x=-14;x<=14;x++)for(int z=-8;z<=12;z++){
+                var p=centre.offset(x,-1,z);
+                level.setBlock(p,(z<1?Blocks.MOSS_BLOCK:Blocks.DEEPSLATE).defaultBlockState(),2);
+                if(z==0 && x>=-4 && x<=3){
+                    var b=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:"+plants[(x+4)/2]));
+                    level.setBlock(p.above(),b.defaultBlockState(),2);
+                }
+                if(z==2){
+                    String stone=x<0?"gneiss":"serpentinite";
+                    String variant=Math.abs(x+(x<0?1:0))%6<2?stone+"_bricks":Math.abs(x+(x<0?1:0))%6<4?"polished_"+stone:stone;
+                    var b=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:"+variant));
+                    for(int j=1;j<=6;j++)level.setBlock(p.above(j),b.defaultBlockState(),2);
+                }
+            }
+            player.teleportTo(level,centre.getX(),centre.getY()+.6,centre.getZ()-4.4,0,14);
+            gallery=true;
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.shrubs")){
+            var level=e.getServer().overworld();
+            if(ticks<70 || gallery || level.players().isEmpty())return;
+            if(!e.getServer().getWorldData().getLevelName().equals(freshWorld))throw new AssertionError("Expected disposable QA world");
+            var player=level.players().getFirst();
+            var centre=player.blockPosition().atY(205);
+            player.setGameMode(GameType.SPECTATOR);
+            level.setDayTime(2500L);
+            for(int x=-12;x<=12;x++)for(int z=-6;z<=12;z++)
+                level.setBlock(centre.offset(x,-1,z),Blocks.GRASS_BLOCK.defaultBlockState(),2);
+            String[] ids={"hazel","blooming_rose","woodland_rose","ground_rose"};
+            for(int i=0;i<ids.length;i++){
+                var block=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:"+ids[i]));
+                level.setBlock(centre.offset(2*i-3,0,0),block.defaultBlockState(),2);
+            }
+            for(int x=-10;x<=10;x++)for(int z=2;z<=10;z++){
+                if(Math.floorMod(23*x+7*z,5)<2)
+                    level.setBlock(centre.offset(x,0,z),Blocks.SHORT_GRASS.defaultBlockState(),2);
+            }
+            player.teleportTo(level,centre.getX()+.5,centre.getY()-.12,centre.getZ()-3,0,16);
+            gallery=true;
+            return;
+        }
+        if(Boolean.getBoolean("bushify.qa.bridge")){
+            if(started && ticks==30){checkBridge(e.getServer().overworld());done=true;}
+            return;
+        }
         if(Boolean.getBoolean("bushify.qa.performance")){
             if(verifyRow>=0)checkColumns(e.getServer().overworld());
             else if(ticks>=30)loadSurvey(e.getServer().overworld());
@@ -375,7 +559,7 @@ public class ConnectorProbe {
     private int requested;
     // Fixed ground profiles shared with qa/earth_report.py, seed 25 in Homestead.
     private static final int[][] EARTH_SITES={
-        {-2432,-4800},{-800,-4896},{96,-3136},
+        {-608,-3072},{960,-3232},{160,-3328},{96,-2560},
         // Retest the previous fjord mouth across the whole 256 x 256 area.
         {-512,-5120},{-384,-5120},{-512,-5248},{-384,-5248}
     };
@@ -431,24 +615,52 @@ public class ConnectorProbe {
         }
         requested+=width;
     }
+    // Generic context bypasses all single-point caches, even for a repeated column.
+    private record RawPoint(int blockX,int blockY,int blockZ)
+            implements net.minecraft.world.level.levelgen.DensityFunction.FunctionContext {}
     private int verifyRow=-1;
+    private long rawNs,scalarNs;
+    // Keep this separate from chunk timing. Alternate order on identical, distinct columns.
+    private void compareScalarRow(int z){
+        double[] reference=new double[128];
+        for(int pass=0;pass<2;pass++){
+            boolean raw=(verifyRow&1)==pass;
+            long start=System.nanoTime();
+            for(int i=0;i<128;i++){
+                int x=-3071+i*32;
+                double result=raw?geo.compute(new RawPoint(x,80,z)):
+                        geo.compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,80,z));
+                if(pass==0)reference[i]=result;
+                else if(Double.doubleToLongBits(reference[i])!=Double.doubleToLongBits(result))
+                    throw new AssertionError("Cache changed offset at "+x+","+z);
+            }
+            if(verifyRow>=8){
+                if(raw)rawNs+=System.nanoTime()-start;
+                else scalarNs+=System.nanoTime()-start;
+            }
+        }
+        if(verifyRow==39)System.out.println("SCALAR_CHECK count=4096 rawNs="+rawNs+" cachedNs="+scalarNs);
+    }
     private void checkColumns(net.minecraft.server.level.ServerLevel level){
         var source=level.getChunkSource();
         var state=source.randomState();
         if(verifyRow==0){
             state.router().depth().mapAll(fn->{if(fn instanceof bushify.Geography g)geo=g;return fn;});
             if(geo==null)throw new AssertionError("Missing terrain adapter");
+            if(!geo.horizontal())throw new AssertionError("Expected horizontal adapter");
             if(geo.atlasSeed()!=Double.hashCode(geo.glacier().getValue(513,0,-941)))
                 throw new AssertionError("Atlas seed changed");
         }
         boolean earth=Boolean.getBoolean("bushify.qa.earth");
         int step=earth?32:128;
         int z=-5888+step*verifyRow;
+        if(earth && verifyRow<40)compareScalarRow(z+1);
         for(int x=-3072;x<1024;x+=step){
             double reference=geo.compute(new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,0,z));
             if(x%128==0 && z%128==0)for(int y:new int[]{80,-48,300,80}){
                 var p=new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x,y,z);
-                if(Double.doubleToLongBits(geo.compute(p))!=Double.doubleToLongBits(reference))
+                if(Double.doubleToLongBits(geo.compute(p))!=Double.doubleToLongBits(reference)
+                        || Double.doubleToLongBits(geo.compute(new RawPoint(x,y,z)))!=Double.doubleToLongBits(reference))
                     throw new AssertionError("Non-horizontal offset at "+p);
             }
             int top=source.getGenerator().getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,level,state);
@@ -608,8 +820,13 @@ public class ConnectorProbe {
                             var p=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(a,0,c)).below();
                             var block=level.getBlockState(p);
                             if(block.is(Blocks.DIRT_PATH)) paths++;
-                            if(Math.abs(j-m)<=1 && (block.is(Blocks.DIRT_PATH)||block.is(Blocks.COARSE_DIRT)||block.is(Blocks.SPRUCE_PLANKS))) paved=true;
-                            if((block.is(Blocks.SPRUCE_PLANKS)||block.is(Blocks.STONE_BRICKS)) && level.getBlockState(p.below()).is(Blocks.WATER)){
+                            boolean span=(block.is(Blocks.SPRUCE_PLANKS)||block.is(Blocks.OAK_PLANKS)||block.is(Blocks.STRIPPED_SPRUCE_LOG)||
+                                    block.is(Blocks.STONE_BRICKS)||block.is(Blocks.MOSSY_STONE_BRICKS)||block.is(Blocks.CRACKED_STONE_BRICKS))
+                                    && level.getBlockState(p.below()).is(Blocks.WATER);
+                            boolean sand=block.is(Blocks.CUT_SANDSTONE)||block.is(Blocks.SMOOTH_SANDSTONE)||block.is(Blocks.SANDSTONE)||
+                                    block.is(Blocks.CUT_RED_SANDSTONE)||block.is(Blocks.SMOOTH_RED_SANDSTONE)||block.is(Blocks.RED_SANDSTONE);
+                            if(Math.abs(j-m)<=1 && (block.is(Blocks.DIRT_PATH)||block.is(Blocks.COARSE_DIRT)||sand||span)) paved=true;
+                            if(span){
                                 if(deck++==0) System.out.println("ROAD_BRIDGE "+p);
                             }
                             if(block.is(Blocks.SPRUCE_FENCE)||block.is(Blocks.STONE_BRICK_WALL)) posts++;

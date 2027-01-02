@@ -19,6 +19,11 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
     Landscape(boolean late){super(NoneFeatureConfiguration.CODEC); this.late=late;}
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
+        // A separate biome modifier changes vanilla feature indices and can move ore veins.
+        boolean underground=late && Caverns.place(ctx.level(),ctx.origin());
+        return surface(ctx) || underground;
+    }
+    private boolean surface(FeaturePlaceContext<NoneFeatureConfiguration> ctx){
         var w=ctx.level();
         if(Connector.protectedSite(w,ctx.origin())) return false;
         var r=ctx.random();
@@ -340,7 +345,7 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
                     case PASTURE -> Bushify.CLOVER.get();
                     default -> bloom;
                 };
-                var flower=(region!=Ecosystem.TUNDRA && r.nextInt(5)==0?bloom:preferred).defaultBlockState();
+                var flower=WindGrass.wild(region!=Ecosystem.TUNDRA && r.nextInt(5)==0?bloom:preferred,w,p.above());
                 if(flower.canSurvive(w,p.above())) changed|=w.setBlock(p.above(),flower,2);
             }
         }
@@ -372,7 +377,7 @@ final class Landscape extends Feature<NoneFeatureConfiguration> {
                 if(!plant.isAir()) set(w,p.above(),Blocks.AIR);
                 Block surface=old?(roll<15?Blocks.MOSSY_COBBLESTONE:roll<30?Blocks.COBBLESTONE:Blocks.COARSE_DIRT)
                         :(roll<21?Blocks.COARSE_DIRT:Blocks.DIRT_PATH);
-                set(w,p,surface);
+                set(w,p,RoadPlanner.path(w,p,roll,surface));
                 changed=true;
             }
         }

@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.*;
 import net.neoforged.bus.api.IEventBus;
@@ -54,6 +55,15 @@ public record ForestStand(Holder<PlacedFeature> replacement) implements BiomeMod
         double t=.77*Connector.noise(seed^0x75c19aL,u,v,48)+.23*Connector.noise(seed^0x3d112aL,x,z,14);
         return Math.clamp((t-.44-.19*core(seed,x,z))*3.25,0,1);
     }
+    // Shared by regeneration, mature trees and decay. The clearing rim favours young growth.
+    static double age(long seed,int x,int z,Holder<Biome> biome,double gap){
+        double age=.72*Connector.noise(seed^0x5bcf491L,x,z,83)
+                  +.28*Connector.noise(seed^0x781acL,x,z,29);
+        if(biome.is(Biomes.OLD_GROWTH_BIRCH_FOREST) || biome.is(Biomes.OLD_GROWTH_PINE_TAIGA)
+                || biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA))age+=.22;
+        return Math.clamp(age-.38*Math.max(0,gap-.30),0,1);
+    }
+
     public static final class Canopy extends PlacementModifier {
         static final MapCodec<Canopy> CODEC=PlacedFeature.CODEC.fieldOf("original").xmap(Canopy::new,c->c.original);
         private final Holder<PlacedFeature> original;

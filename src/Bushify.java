@@ -92,27 +92,36 @@ public final class Bushify {
     }
 
     static DeferredBlock<Shrub> shrub(String id) {
-        var block = BLOCKS.register(id, () -> new Shrub(Block.Properties.of()
-            .mapColor(mapColor(id)).noCollission()
-            .strength(0.15F).sound(SoundType.AZALEA_LEAVES).ignitedByLava()));
+        DeferredBlock<Shrub> block = BLOCKS.register(id, () -> {
+            var props=Block.Properties.of().mapColor(mapColor(id)).noCollission()
+                    .strength(0.15F).sound(SoundType.AZALEA_LEAVES).ignitedByLava();
+            return id.equals("feather_grass") || id.equals("red_oat_grass")?new WindGrass(props):new Shrub(props);
+        });
         ITEMS.registerSimpleBlockItem(block);
         return block;
     }
 
     static ModConfigSpec.DoubleValue MIST,TINT;
-    static ModConfigSpec.BooleanValue SURF;
+    static ModConfigSpec.BooleanValue SURF,CAVE_FOG,WIND_FX;
 
     public Bushify(IEventBus bus, net.neoforged.fml.ModContainer container) {
+        CaveGarden.register();
         ForestStand.register(bus);
+        var carvers=DeferredRegister.create(Registries.CARVER,"bushify");
+        carvers.register("karst",Karst::new);
+        carvers.register(bus);
         var densities=DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE,"bushify");
         densities.register("tributaries",()->Tributaries.CODEC.codec());
         densities.register("geography",()->Geography.CODEC.codec());
+        densities.register("point_memo",()->PointMemo.CODEC.codec());
         densities.register(bus);
         Connector.report();
         bus.addListener(Connector::terrainPack);
         FEATURES.register("village_roads", VillageRoads::new);
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON, Countryside.CONFIG);
         var client=new ModConfigSpec.Builder();
+        CAVE_FOG=client.define("caveAtmosphere",true);
+        WIND_FX=client.define("immersiveWindEffects",true);
         SURF=client.comment("Sea spray and foam at exposed shores.").define("shoreSpray",true);
         MIST=client.comment("Morning mist and humid haze. Zero keeps the original visibility.").defineInRange("mistStrength",1.,0.,1.);
         TINT=client.comment("Climate tint of distant scenery. Zero keeps the original fog colour.").defineInRange("tintStrength",1.,0.,1.);
@@ -124,6 +133,13 @@ public final class Bushify {
         ITEMS.registerSimpleBlockItem(BOUGH);
         ITEMS.registerSimpleBlockItem(REED);
         PARTICLES.register(bus);
+        var tabs=DeferredRegister.create(Registries.CREATIVE_MODE_TAB,"bushify");
+        tabs.register("landscapes",()->CreativeModeTab.builder(CreativeModeTab.Row.TOP,0)
+            .title(net.minecraft.network.chat.Component.translatable("itemGroup.bushify"))
+            .icon(()->BLOOM.get().asItem().getDefaultInstance())
+            .displayItems((params,out)->ITEMS.getEntries().forEach(item->out.accept(item.get())))
+            .build());
+        tabs.register(bus);
         FEATURES.register("habitat", Habitat::new);
         FEATURES.register("leaning_tree", LeaningTree::new);
         FEATURES.register("relief", () -> new Landscape(false));
@@ -155,12 +171,12 @@ public final class Bushify {
         }
     }
 
-    public static final class Shrub extends BushBlock {
+    public static class Shrub extends BushBlock {
         static final MapCodec<Shrub> CODEC = simpleCodec(Shrub::new);
         static final VoxelShape SHORT = box(1,0,1,15,8,15);
         static final VoxelShape TALL = box(1,0,1,15,15,15);
         Shrub(Properties props) { super(props); }
-        protected MapCodec<Shrub> codec() { return CODEC; }
+        protected MapCodec<? extends Shrub> codec() { return CODEC; }
         protected boolean mayPlaceOn(BlockState floor,BlockGetter world,BlockPos pos) {
             return super.mayPlaceOn(floor,world,pos) || (this==IRIS.get() && floor.is(Blocks.CLAY));
         }

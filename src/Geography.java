@@ -8,13 +8,13 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 public record Geography(DensityFunction surface, DensityFunction continents, DensityFunction river,
                         DensityFunction temperature, DensityFunction blend,
                         DensityFunction spine, DensityFunction uplands, NoiseHolder trunk, DensityFunction branch,
-                        NoiseHolder glacier, NoiseHolder basins, NoiseHolder grain, int atlasSeed) implements DensityFunction.SimpleFunction {
+                        NoiseHolder glacier, NoiseHolder basins, NoiseHolder grain, boolean horizontal, int atlasSeed) implements DensityFunction.SimpleFunction {
     // Derive this once for each mapped graph. mapAll binds a fresh noise holder for each world.
     public Geography(DensityFunction surface, DensityFunction continents, DensityFunction river,
                      DensityFunction temperature, DensityFunction blend, DensityFunction spine,
                      DensityFunction uplands, NoiseHolder trunk, DensityFunction branch,
-                     NoiseHolder glacier, NoiseHolder basins, NoiseHolder grain){
-        this(surface,continents,river,temperature,blend,spine,uplands,trunk,branch,glacier,basins,grain,
+                     NoiseHolder glacier, NoiseHolder basins, NoiseHolder grain, boolean horizontal){
+        this(surface,continents,river,temperature,blend,spine,uplands,trunk,branch,glacier,basins,grain,horizontal,
                 Double.hashCode(glacier.getValue(513,0,-941)));
     }
     static final KeyDispatchDataCodec<Geography> CODEC=KeyDispatchDataCodec.of(RecordCodecBuilder.mapCodec(i->i.group(
@@ -29,7 +29,8 @@ public record Geography(DensityFunction surface, DensityFunction continents, Den
         HOLDER_HELPER_CODEC.fieldOf("branch").forGetter(Geography::branch),
         NoiseHolder.CODEC.fieldOf("glacier").forGetter(Geography::glacier),
         NoiseHolder.CODEC.fieldOf("basins").forGetter(Geography::basins),
-        NoiseHolder.CODEC.fieldOf("grain").forGetter(Geography::grain)
+        NoiseHolder.CODEC.fieldOf("grain").forGetter(Geography::grain),
+        com.mojang.serialization.Codec.BOOL.optionalFieldOf("horizontal",false).forGetter(Geography::horizontal)
     ).apply(i,Geography::new)));
 
     public KeyDispatchDataCodec<Geography> codec(){return CODEC;}
@@ -38,7 +39,7 @@ public record Geography(DensityFunction surface, DensityFunction continents, Den
     public DensityFunction mapAll(Visitor v){
         return v.apply(new Geography(surface.mapAll(v),continents.mapAll(v),river.mapAll(v),
                 temperature.mapAll(v),blend.mapAll(v),spine.mapAll(v),uplands.mapAll(v),v.visitNoise(trunk),branch.mapAll(v),
-                v.visitNoise(glacier),v.visitNoise(basins),v.visitNoise(grain)));
+                v.visitNoise(glacier),v.visitNoise(basins),v.visitNoise(grain),horizontal));
     }
     static double ramp(double a,double b,double value){
         double t=Math.clamp((value-a)/(b-a),0,1);
@@ -48,7 +49,7 @@ public record Geography(DensityFunction surface, DensityFunction continents, Den
     public double compute(FunctionContext p){
         // NoiseChunk builds its own flat grid at Y=0 with a fresh mapped graph.
         if(p instanceof SinglePointContext point && p.blockY()!=0)
-            return POINTS.get().sample(this,point,Geography::calculate);
+            return POINTS.get().sample(this,point,horizontal,Geography::calculate);
         return calculate(p);
     }
     private double calculate(FunctionContext p){

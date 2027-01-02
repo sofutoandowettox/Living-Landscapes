@@ -206,7 +206,7 @@ public final class Downs {
         if(dist<=1){
             if(off==0 && roll<72) return false;
             if(!w.isEmptyBlock(p)) w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
-            return w.setBlock(p.below(),(roll<16?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
+            return w.setBlock(p.below(),RoadPlanner.path(w,p.below(),roll,roll<16?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
         }
         if(dist==3){
             if(Math.floorMod(v+(off<0?14:0),39)<5 || plot.margin<3)return false;

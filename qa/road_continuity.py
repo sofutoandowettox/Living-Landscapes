@@ -8,7 +8,10 @@ start,end=-2840,-2408
 def mid(z):
     return round(248-224*(z-start)/432+math.sin((z-start)/432*math.pi)*(5*math.sin(z*.034)+3*math.cos(z*.061)))
 
-road={b'minecraft:dirt_path',b'minecraft:coarse_dirt',b'minecraft:spruce_planks'}
+deck={b'minecraft:'+name for name in (b'spruce_planks',b'oak_planks',b'stripped_spruce_log',
+    b'stone_bricks',b'mossy_stone_bricks',b'cracked_stone_bricks')}
+road=deck|{b'minecraft:'+name for name in (b'dirt_path',b'coarse_dirt',b'sandstone',b'cut_sandstone',b'smooth_sandstone',
+    b'red_sandstone',b'cut_red_sandstone',b'smooth_red_sandstone')}
 nodes=set()
 for path in world.glob("region/*.mca"):
     with path.open('rb') as f:
@@ -40,6 +43,7 @@ for path in world.glob("region/*.mca"):
             for (u,y,v),block in columns.items():
                 x,z=c[b'xPos']*16+u,z0+v
                 if block not in road or not start<=z<=end or abs(x-mid(z))>11:continue
+                if block in deck and columns.get((u,y-1,v))!=b"minecraft:water":continue
                 if (u,y+1,v) not in columns and (u,y+2,v) not in columns:nodes.add((x,y,z))
 
 # Conservative: only orthogonal steps up/down one block with two clear blocks.

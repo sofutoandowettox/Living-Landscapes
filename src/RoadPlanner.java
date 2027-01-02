@@ -2,6 +2,9 @@ package bushify;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.neoforged.neoforge.common.Tags;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.*;
 import net.minecraft.world.level.WorldGenLevel;
@@ -83,6 +86,15 @@ final class RoadPlanner {
                 if(near(i,j) && cells[j]!=null && cells[j].water && width[j]==0) width[j]=3;
             }
         }
+        // Fill the outside corner between diagonal rail segments without narrowing the walk.
+        for(int i=0;i<240;i++) if(width[i]==3){
+            for(int d:new int[]{-1,1}){
+                if(!near(i,i+d) || width[i+16+d]!=3)continue;
+                int j=width[i+d]==0?i+d:i+16;
+                if(width[j]==0 && cells[j]!=null && cells[j].water &&
+                        cells[j].height()==cells[i].height())width[j]=4;
+            }
+        }
         boolean changed=false;
         for(int i=0;i<256;i++) if(width[i]!=0) changed|=write(i);
         return changed;
@@ -145,7 +157,8 @@ final class RoadPlanner {
                 || w.getBiome(p).is(BiomeTags.IS_OCEAN) || !w.isEmptyBlock(p.above())) return null;
             if(!w.getBiome(p).is(BiomeTags.IS_RIVER) && Math.abs(p.getY()+1-w.getSeaLevel())>1) return null;
             p=p.above(); cost=9;
-        }else if(!Woodland.soil(floor) && !floor.is(Blocks.DIRT_PATH) && !floor.is(Blocks.SAND)
+        }else if(!Woodland.soil(floor) && !floor.is(Blocks.DIRT_PATH) && !floor.is(BlockTags.SAND)
+            && !floor.is(Blocks.SANDSTONE) && !floor.is(Blocks.RED_SANDSTONE)
             && !floor.is(Blocks.GRAVEL) && !floor.is(Blocks.ROOTED_DIRT) && !floor.is(Blocks.STONE)
             && !floor.is(Blocks.ANDESITE) && !floor.is(Blocks.GRANITE)) return null;
         for(var box:boxes)
@@ -167,7 +180,7 @@ final class RoadPlanner {
             && !s.getValue(LeavesBlock.PERSISTENT));
     }
     private static boolean cover(BlockState s){
-        return clearance(s) || s.is(Blocks.MOSS_CARPET) || s.is(Blocks.SHORT_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.LARGE_FERN)
+        return clearance(s) || s.getBlock() instanceof WindGrass || s.is(Blocks.MOSS_CARPET) || s.is(Blocks.SHORT_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.LARGE_FERN)
             || s.is(Blocks.SNOW)||COVER.contains(BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString());
     }
     private static boolean near(int a,int b){
@@ -238,6 +251,18 @@ final class RoadPlanner {
         for(int i=finish;i!=-1;i=prev[i]) width[i]=1;
     }
 
+    static Block path(WorldGenLevel world,BlockPos pos,int roll,Block fallback){
+        var floor=world.getBlockState(pos);
+        boolean red=floor.is(Blocks.RED_SAND) || floor.is(Blocks.RED_SANDSTONE);
+        if(!red && !floor.is(BlockTags.SAND) && !floor.is(Blocks.SANDSTONE)){
+            var biome=world.getBiome(pos);
+            if(!biome.is(Tags.Biomes.IS_DESERT) && !biome.is(Tags.Biomes.IS_SANDY))return fallback;
+            red=world.getBlockState(pos.below()).is(Blocks.RED_SAND);
+        }
+        if(red)return roll<14?Blocks.CUT_RED_SANDSTONE:roll<58?Blocks.SMOOTH_RED_SANDSTONE:Blocks.RED_SANDSTONE;
+        return roll<14?Blocks.CUT_SANDSTONE:roll<58?Blocks.SMOOTH_SANDSTONE:Blocks.SANDSTONE;
+    }
+
     private boolean write(int i){
         var cell=cells[i];
         var p=cell.floor;
@@ -246,24 +271,55 @@ final class RoadPlanner {
             if(top.is(Blocks.TALL_GRASS)||top.is(Blocks.LARGE_FERN)||w.getBlockState(p.above(2)).is(BlockTags.LEAVES)) w.setBlock(p.above(2),Blocks.AIR.defaultBlockState(),2);
             if(!top.isAir()) w.setBlock(p.above(),Blocks.AIR.defaultBlockState(),2);
             int roll=Math.floorMod(FieldPlan.mix(w.getSeed()^p.getX()*73428767L^p.getZ()*912931L),100);
-            return w.setBlock(p,(roll<23?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
+            return w.setBlock(p,path(w,p,roll,roll<23?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
         }
-        boolean edge=width[i]==3;
-        boolean pier=edge && Math.floorMod(v0+i/16,6)==0;
+        int v=v0+i/16;
+        int phase=Math.floorMod(v,6);
+        boolean edge=width[i]>=3;
+        boolean pier=width[i]==3 && phase==0;
+        var axis=side?Direction.Axis.X:Direction.Axis.Z;
+        BlockState deck;
+        if(masonry){
+            int roll=Math.floorMod(FieldPlan.mix(w.getSeed()^p.asLong()),100);
+            deck=(pier?Blocks.CHISELED_STONE_BRICKS:edge?Blocks.POLISHED_ANDESITE:
+                    roll<10?Blocks.MOSSY_STONE_BRICKS:roll<16?Blocks.CRACKED_STONE_BRICKS:Blocks.STONE_BRICKS).defaultBlockState();
+        }else if(edge || phase==0){
+            deck=(edge?Blocks.STRIPPED_DARK_OAK_LOG:Blocks.STRIPPED_SPRUCE_LOG).defaultBlockState()
+                    .setValue(RotatedPillarBlock.AXIS,edge?axis:side?Direction.Axis.Z:Direction.Axis.X);
+        }else deck=(width[i]==1?Blocks.SPRUCE_PLANKS:Blocks.OAK_PLANKS).defaultBlockState();
+        boolean changed=w.setBlock(p,deck,2);
+        if(!edge)return changed;
         if(pier){
             int depth=1;
-            while(depth<=8 && w.getBlockState(p.below(depth)).is(Blocks.WATER)) depth++;
+            while(depth<=8 && w.getBlockState(p.below(depth)).is(Blocks.WATER))depth++;
             var bed=w.getBlockState(p.below(depth));
-            if(depth<=8 && (bed.is(Blocks.GRAVEL)||bed.is(Blocks.SAND)||bed.is(Blocks.CLAY)||
-                bed.is(Blocks.DIRT)||bed.is(Blocks.STONE))){
-                for(int k=1;k<depth;k++) w.setBlock(p.below(k),(masonry?Blocks.STONE_BRICK_WALL:Blocks.OAK_FENCE).defaultBlockState()
-                    .setValue(FenceBlock.WATERLOGGED,true),2);
+            if(depth<=8 && (bed.is(Blocks.GRAVEL)||bed.is(BlockTags.SAND)||bed.is(Blocks.CLAY)||
+                    bed.is(Blocks.DIRT)||bed.is(Blocks.STONE))){
+                for(int k=1;k<depth;k++){
+                    var support=masonry?(k==depth-1?Blocks.MOSSY_STONE_BRICKS:Blocks.STONE_BRICKS):Blocks.DARK_OAK_LOG;
+                    w.setBlock(p.below(k),support.defaultBlockState(),2);
+                }
             }
+        }else if((phase==1 || phase==5) && w.getBlockState(p.below()).is(Blocks.WATER)){
+            // Inverted corbels face the nearest bent and retain the water at the edge.
+            var forward=side?Direction.EAST:Direction.SOUTH;
+            var stair=(masonry?Blocks.STONE_BRICK_STAIRS:Blocks.DARK_OAK_STAIRS).defaultBlockState()
+                    .setValue(StairBlock.FACING,phase==1?forward.getOpposite():forward)
+                    .setValue(StairBlock.HALF,Half.TOP).setValue(StairBlock.WATERLOGGED,true);
+            w.setBlock(p.below(),stair,2);
         }
-        Block deck=masonry?(edge?Blocks.MOSSY_STONE_BRICKS:Blocks.STONE_BRICKS)
-                :(edge?Blocks.STRIPPED_SPRUCE_LOG:Blocks.SPRUCE_PLANKS);
-        boolean changed=w.setBlock(p,deck.defaultBlockState(),2);
-        if(pier) w.setBlock(p.above(),(masonry?Blocks.STONE_BRICK_WALL:Blocks.SPRUCE_FENCE).defaultBlockState(),2);
+        var post=p.above();
+        Block rail=pier?(masonry?Blocks.STONE_BRICKS:Blocks.STRIPPED_DARK_OAK_LOG)
+                :(masonry?Blocks.STONE_BRICK_WALL:Blocks.SPRUCE_FENCE);
+        w.setBlock(post,rail.defaultBlockState(),2);
+        if(!pier){
+            // Resolve neighbours after both chunks have finished placing the parapet.
+            w.getChunk(p.getX()>>4,p.getZ()>>4).markPosForPostprocessing(post);
+        }else if(Math.floorMod(v,12)==0){
+            w.setBlock(post.above(),Blocks.LANTERN.defaultBlockState(),2);
+        }else{
+            w.setBlock(post.above(),(masonry?Blocks.SMOOTH_STONE_SLAB:Blocks.DARK_OAK_SLAB).defaultBlockState(),2);
+        }
         return changed;
     }
 }

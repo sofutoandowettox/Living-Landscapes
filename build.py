@@ -12,14 +12,14 @@ patterns = ["net/fabricmc/sponge-mixin/*/*.jar","org/apache/maven/maven-artifact
             "it/unimi/dsi/fastutil/8.5.12/*.jar","com/mojang/authlib/*/*.jar"]
 cp = os.pathsep.join(str(p) for pattern in patterns for p in lib.glob(pattern))
 qa = "--qa" in sys.argv
-if qa: cp+=os.pathsep+"build/bushify-3.0.0-alpha.3.jar"
+if qa: cp+=os.pathsep+"build/bushify-3.2.0-alpha.6.jar"
 folder = Path("qa" if qa else "src")
 classes = Path("build")/("connector-probe" if qa else folder.name)
 classes.mkdir(exist_ok=True, parents=True)
 subprocess.run(["javac","-encoding","UTF-8","--release","21","-proc:none","-cp",cp,
                 "-d",str(classes),*map(str,[folder/"ConnectorProbe.java"] if qa else folder.glob("*.java"))],check=True)
 name = "bushifyqa" if qa else "bushify"
-target = Path("build")/(name+"-3.0.0-alpha.3.jar")
+target = Path("build")/(name+"-3.2.0-alpha.6.jar")
 def put(path, obj):
     jar.writestr(path+".json", json.dumps(obj,ensure_ascii=False,indent=2))
 
@@ -27,6 +27,15 @@ def assets():
     data = "data/bushify/"
     res = "assets/bushify/"
     languages = {"ru_ru":{}, "en_us":{}}
+    put(data+"worldgen/configured_carver/karst",{"type":"bushify:karst","config":{
+        "probability":1.0,"y":{"absolute":-28},"yScale":1.0,"lava_level":{"absolute":-54},
+        "replaceable":["minecraft:"+stone for stone in ("stone","deepslate","andesite","granite","diorite","tuff",
+            # Vanilla noise veins exist before carvers. Leaving their cores behind suspends them in air.
+            "deepslate_iron_ore","raw_iron_block","copper_ore","raw_copper_block")]}})
+    put(data+"neoforge/biome_modifier/karst",{"type":"neoforge:add_carvers",
+        "biomes":"#minecraft:is_overworld","carvers":"bushify:karst","step":"air"})
+    from botanica import resources as cave_resources
+    cave_resources(jar,put,languages)
     from regional import regional_tags
     regional_tags(put)
     from forest_floor import resources
@@ -61,7 +70,9 @@ def assets():
     flowers(put)
     from woodland import decorate
     decorate(jar,put,languages)
-    for lang,values in languages.items(): put(res+"lang/"+lang,values)
+    for lang,values in languages.items():
+        values["itemGroup.bushify"]="Living Landscapes"
+        put(res+"lang/"+lang,values)
     put(data+"tags/worldgen/biome/woodlands",{"values":["#minecraft:is_forest","#minecraft:is_taiga",
         "minecraft:grove","minecraft:river",*({"id":s,"required":False} for s in [
         "natures_spirit:taiga_river","natures_spirit:alpine_river","natures_spirit:fir_forest",
@@ -81,7 +92,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved (mod code). Copernicus GLO-30 terms for relief data, see META-INF/EARTH-NOTICE.txt"
 [[mods]]
 modId="{name}"
-version="3.0.0-alpha.3"
+version="3.2.0-alpha.6"
 displayName="{'Living Landscapes QA' if qa else 'Living Landscapes'}"
 logoFile="icon.png"
 description="Forests of different ages, wildflower clearings, mountain streams and rolling farmland. Formerly Bushify."

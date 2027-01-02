@@ -18,14 +18,16 @@ final class PointCache<F extends DensityFunction> {
         values=new double[size];
     }
 
-    double sample(F field,SinglePointContext p,ToDoubleBiFunction<F,SinglePointContext> evaluate){
+    double sample(F field,SinglePointContext p,boolean horizontal,ToDoubleBiFunction<F,SinglePointContext> evaluate){
         if(!owner.refersTo(field)){
             Arrays.fill(points,null);
             owner=new WeakReference<>(field);
         }
-        int hash=p.blockX()*73856093 ^ p.blockZ()*19349663 ^ p.blockY()*83492791;
+        int hash=p.blockX()*73856093 ^ p.blockZ()*19349663 ^ (horizontal?0:p.blockY()*83492791);
         int i=(hash ^ (hash>>>16)) & (points.length-1);
-        if(p.equals(points[i]))return values[i];
+        var hit=points[i];
+        if(hit!=null && hit.blockX()==p.blockX() && hit.blockZ()==p.blockZ()
+                && (horizontal || hit.blockY()==p.blockY()))return values[i];
         double result=evaluate.applyAsDouble(field,p);
         if(owner.refersTo(field)){
             points[i]=p;

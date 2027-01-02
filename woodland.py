@@ -1,4 +1,4 @@
-from plants import tile
+from plants import tile,plant_item
 
 def blade(texture, axis, angle, width, bottom, top, offset=8):
     # Two-sided, independently tilted fronds, pivoting from the stem.
@@ -41,7 +41,7 @@ def decorate(jar,put,languages):
                 "textures":textures,"elements":parts})
             variants.extend({"model":"bushify:block/"+name,"y":r} for r in range(0,360,90))
         put(res+"blockstates/"+key,{"variants":{"":variants}})
-        put(res+"models/item/"+key,{"parent":base})
+        put(res+"models/item/"+key,plant_item(jar,key,{"parent":base}))
         put("data/bushify/loot_table/blocks/"+key,{"type":"minecraft:block","pools":[{"rolls":1,
             "entries":[{"type":"minecraft:item","name":"bushify:"+key}],
             "conditions":[{"condition":"minecraft:survives_explosion"}]}]})
@@ -81,7 +81,7 @@ def decorate(jar,put,languages):
             "natures_spirit:marsh","natures_spirit:bamboo_wetlands","natures_spirit:lush_river",
             "natures_spirit:prairie_river","regions_unexplored:marsh","regions_unexplored:muddy_river",
             "regions_unexplored:tropical_river"],
-        "meadows":["natures_spirit:alpine_highlands","natures_spirit:heather_fields","natures_spirit:blooming_highlands",
+        "meadows":["natures_spirit:prairie","regions_unexplored:prairie","natures_spirit:alpine_highlands","natures_spirit:heather_fields","natures_spirit:blooming_highlands",
             "regions_unexplored:clover_plains","regions_unexplored:highland_fields","minecraft:plains","minecraft:sunflower_plains","minecraft:meadow","minecraft:flower_forest",
             "natures_spirit:marigold_meadows","natures_spirit:carnation_fields","natures_spirit:lavender_fields",
             "regions_unexplored:flower_fields","regions_unexplored:glistering_meadow","regions_unexplored:grassland"],

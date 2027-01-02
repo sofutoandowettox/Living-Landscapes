@@ -10,7 +10,8 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import to_rgb,LightSource
 
 world=Path(sys.argv[1])
-sites=[(-2432,-4800,"Патагония"),(-800,-4896,"Новая Зеландия"),(96,-3136,"Японские горные леса")]
+centres=[(-608,-3072),(960,-3232),(160,-3328)]
+sites=[(*p,label) for p,label in zip(centres,["Прерия","Саванна","Средиземноморские холмы"])]
 palette={"water":"#317cab","ice":"#8ec3d7","snow":"#d7e4f0","leaves":"#355c32","spruce":"#21493e",
          "grass":"#8cb753","stone":"#837e77","dirt":"#8b6947","sand":"#cdbc8e","gravel":"#a8a196",
          "light":"#bfc1ba","wheat":"#cfb666","flower":"#ecc549","wood":"#6c523b","moss":"#62883e"}
@@ -38,20 +39,20 @@ def surface(cx,cz):
     color=np.zeros((128,128,3))
     lake=np.zeros((128,128),dtype=bool)
     top=Counter()
-    forest=Counter()
+    herbs=Counter()
     for x in range(0,128,16):
         for z in range(0,128,16):
             chunk=read_region(world,"region",cx-64+x,cz-64+z)
             assert chunk[b"Status"]==b"minecraft:full"
-            if (cx,cz)==(96,-3136):
-                # Count the actual understorey, including plants obscured by the canopy.
+            if (cx,cz)==sites[0][:2]:
+                # Count both layers, including plants hidden under tall grass.
                 for section in chunk[b"sections"]:
                     st=section.get(b"block_states")
                     if not st or section[b"Y"]<4:continue
                     for i,entry in enumerate(st[b"palette"]):
                         name=entry[b"Name"].decode()
-                        if name.endswith((":sugi_log",":fern",":lush_fern",":royal_fern",":moss_carpet",":azalea",":flowering_azalea")):
-                            forest[name]+=int((section_ids(st)==i).sum())
+                        if name.endswith((":red_oat_grass",":feather_grass",":yarrow",":tall_grass",":short_grass",":cornflower",":oxeye_daisy")):
+                            herbs[name]+=int((section_ids(st)==i).sum())
             sl=np.s_[z:z+16,x:x+16]
             h=height[sl]
             for section in sorted(chunk[b"sections"],key=lambda s:-s[b"Y"]):
@@ -74,9 +75,9 @@ def surface(cx,cz):
     assert height.min()>-999
     print(cx,cz,"top",top.most_common(5),"Y",height.min(),height[64,64],height.max(),"water/ice",lake.sum(),
           "connected",largest_patch(lake).sum() if lake.any() else 0,"centre wet",lake[64,64])
-    if (cx,cz)==(96,-3136):
-        print("Kii forest",forest)
-        assert forest["natures_spirit:sugi_log"] and sum(v for k,v in forest.items() if not k.endswith("log"))
+    if (cx,cz)==sites[0][:2]:
+        print("Prairie herbs",herbs)
+        assert any(k.startswith("bushify:") for k in herbs)
     return height,color
 
 fig,axes=plt.subplots(1,3,figsize=(13,5.7),facecolor="#faf7ef")

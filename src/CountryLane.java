@@ -32,7 +32,7 @@ final class CountryLane {
         if(!b.is(Countryside.FARMS) && !b.is(Habitat.MEADOW)) return null;
         if(b.is(Habitat.WOODS) || !w.getBlockState(p.below()).is(Blocks.GRASS_BLOCK)) return null;
         var plant=w.getBlockState(p);
-        if(!plant.isAir() && !plant.is(Blocks.SHORT_GRASS)) return null;
+        if(!plant.isAir() && !plant.is(Blocks.SHORT_GRASS) && !(plant.getBlock() instanceof WindGrass)) return null;
         if(!w.isEmptyBlock(p.above()) || Woodland.bank(w,p)) return null;
         return p;
     }
@@ -67,7 +67,7 @@ final class CountryLane {
                     if(!w.isEmptyBlock(p)) w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
                     var block=roll<9?Blocks.GRAVEL:roll<34?Blocks.COARSE_DIRT:Blocks.DIRT_PATH;
                     if(block==Blocks.GRAVEL && !w.getBlockState(p.below(2)).isSolidRender(w,p.below(2))) block=Blocks.COARSE_DIRT;
-                    changed|=w.setBlock(p.below(),block.defaultBlockState(),2);
+                    changed|=w.setBlock(p.below(),RoadPlanner.path(w,p.below(),roll,block).defaultBlockState(),2);
                 }else if(fence){
                     walls.add(p);
                 }else if(herbs && w.isEmptyBlock(p)){

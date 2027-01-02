@@ -30,12 +30,39 @@ def litter(index,dot):
                 for _ in range(turn):u,v=4-v,u
                 dot(x+u,y+v,colors[palette][int(ch)-1])
 
+def stump_tile(name,dot,rng):
+    # Coordinate-aligned UVs join the four broken rims around the hollow.
+    bark=("33231c","503124","6f4731","86583a","a9774c","bc8956")
+    rings=("68402c","95613a","b98150","d59d63","edc487")
+    for y in range(16):
+        for x in range(16):
+            if name=="stump_bark":
+                groove=(x+(y//5 if x in (4,10) else 0))%16
+                tone=(2,3,1,2,4,3,1,0,3,4,2,1,3,2,4,2)[groove]
+                color=bark[max(0,min(5,tone+rng.choice((-1,0,0,0,1))-(y>12)))]
+                if y>=14-(x*7%5) and (x+y//2)%7<3:
+                    color=("414824","667432","869642")[rng.randrange(3)]
+            elif name=="stump_ring":
+                d=max(abs(x-7.5),abs(y-7.5))+.28*min(abs(x-7.5),abs(y-7.5))
+                color=rings[(1,3,2,4,2,3,1,0)[min(7,int(d))]]
+                if (x==6 and y<5) or (x>=11 and y==9) or (y>11 and x==9):color="573421"
+            else:
+                color=rng.choice(("241b17","32231b","402a1d","493122"))
+                if (x,y) in ((6,8),(7,8),(10,5),(8,10)):color="87613b"
+            dot(x,y,color)
+
 def resources(jar,put,languages):
     root="assets/bushify/"
     def prop(key,ru,en,textures,shapes):
         for locale,name in (("ru_ru",ru),("en_us",en)):
             languages[locale]["block.bushify."+key]=name
-        tex={k:"minecraft:block/"+t for k,t in textures.items()}
+        tex={}
+        for k,t in textures.items():
+            local=t.startswith("stump_")
+            tex[k]=("bushify:" if local else "minecraft:")+"block/"+t
+            if local:
+                from plants import tile
+                jar.writestr(root+"textures/block/"+t+".png",tile(t))
         if tex:tex["particle"]="#"+next(iter(tex))
         names=[]
         for i,parts in enumerate(shapes):
@@ -49,7 +76,7 @@ def resources(jar,put,languages):
             put(root+"models/block/"+name,model)
         dirs=("north","east","south","west")
         variants={"facing="+d:[{"model":n,"y":i*90} for n in names] for i,d in enumerate(dirs)} if key=="bark_moss" else {
-            "":[{"model":n,"y":a} for n in names for a in ([0] if key=="rotten_stump" else range(0,360,90))]}
+            "":[{"model":n,"y":a} for n in names for a in range(0,360,90)]}
         put(root+"blockstates/"+key,{"variants":variants})
         put(root+"models/item/"+key,{"parent":names[0]})
         put("data/bushify/loot_table/blocks/"+key,{"type":"minecraft:block","pools":[{"rolls":1,
@@ -60,8 +87,8 @@ def resources(jar,put,languages):
         part([5,5,11],[11,9,14],"bark","ring"),part([2,12,5],[4,14,8],"bark","ring"),
         part([0,0,6],[2,4,10],"bark"),part([8,0,0],[12,3,2],"bark"),
         part([14,0,9],[16,3,12],"bark"),part([4,0,14],[7,4,16],"bark")]
-    prop("rotten_stump","Трухлявый пень","Hollow Stump",{"bark":"spruce_log","ring":"spruce_log_top",
-        "rot":"soul_soil","moss":"moss_block"},[stump,stump+[part([2,12,8],[5,13,14],"moss"),part([5,9,11],[9,10,14],"moss")]])
+    prop("rotten_stump","Трухлявый пень","Hollow Stump",{"bark":"stump_bark","ring":"stump_ring",
+        "rot":"stump_heart","moss":"moss_block"},[stump,stump+[part([2,12,8],[5,13,14],"moss"),part([5,9,11],[9,10,14],"moss")]])
     moss=[]
     for patches in [[(1,1,7,6),(4,6,9,11),(7,2,13,6),(9,6,11,8),(5,11,7,15)],
                     [(6,0,13,8),(3,3,6,6),(9,8,15,12),(1,8,4,11),(10,12,13,15)],

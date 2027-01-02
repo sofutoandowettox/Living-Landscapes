@@ -1,70 +1,167 @@
-<div align="center">
+<p align="center">
+  <img src="docs/landscapes.svg" width="100%" alt="Living Landscapes — The World Below. Minecraft 1.21.1 for NeoForge.">
+</p>
 
-<img src="icon.png" width="116" alt="Living Landscapes">
+<h1 align="center">Living Landscapes</h1>
 
-# Living Landscapes
+<p align="center">
+  <strong>Follow a lane through an old orchard, cross a windblown meadow, then follow the river underground.</strong>
+</p>
 
-**Minecraft Java 1.21.1 · NeoForge · Java 21**
+<p align="center">
+  <a href="https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.6/living-landscapes-3.2.0-alpha.6.jar"><strong>Download 3.2.0-alpha.6 ↓</strong></a>
+  &nbsp; · &nbsp; <a href="#installation">Install</a>
+  &nbsp; · &nbsp; <a href="#integrations">Integrations</a>
+  &nbsp; · &nbsp; <a href="#field-notes">Field notes</a>
+  &nbsp; · &nbsp; <a href="GUIDE.md">Руководство на русском</a>
+</p>
 
-Real-world terrain, layered forests and village trails for Minecraft.
+Living Landscapes shapes the Overworld at three scales. **48 elevation samples from 12 real regions** give valleys and ridges their profiles. Local climate and terrain guide forests, fields and waterways. At walking distance, look for uprooted trunks, patches of wildflowers and tiny glowing mushrooms along underground rivers.
 
-[**Скачать 3.0.0-alpha.3**](https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.0.0-alpha.3/living-landscapes-3.0.0-alpha.3.jar) · [Что нового](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/v3.0.0-alpha.3) · [Руководство](GUIDE.md) · [Совместимость](CONNECTOR.md)
+**Play with just NeoForge.** All twelve regions, the cave systems and the countryside are included. Optional mods can supply local plants, crops, villages and weather, or take over parts of terrain generation.
 
-</div>
+<table>
+<tr>
+<td width="50%"><img src="docs/meadow-31.png" alt="Wildflowers and tall grass on a sunny hillside"><br><strong>01 &nbsp; Open country</strong><br>Ribbons of grass follow the wind across a meadow. Irregular fields meet stone walls, farm lanes and river crossings.</td>
+<td width="50%"><img src="docs/forest-31.png" alt="Spruce trees of different heights beside a rocky slope"><br><strong>02 &nbsp; Old woods</strong><br>Young stands give way to clearings and mature trees. Look for exposed roots, fallen trunks, moss and mushroom glades.</td>
+</tr>
+<tr>
+<td><img src="docs/karst-hall.png" alt="A tall underground hall with a river at its base"><br><strong>03 &nbsp; The World Below</strong><br>Underground tributaries meet in karst halls. Rock shelves and gravel banks give you places to leave the water.</td>
+<td><img src="docs/botanica-a4.png" alt="A display of cave plants below serpentinite and gneiss masonry"><br><strong>04 &nbsp; A builder’s collection</strong><br>Bring home maidenhair, spleenwort, liverwort and glowing mycena. Cut gneiss and serpentinite into bricks, stairs and slabs.</td>
+</tr>
+</table>
 
-Спустись по заснеженному склону к лиственницам, найди ручей под поваленным стволом и выйди по тропе к полям за деревней. **Living Landscapes** меняет и форму гор на горизонте, и то, что видно у тебя под ногами.
+## The river in α6
 
-![Фрагменты карт высот Патагонии, Новой Зеландии и Японии из атласа мода](docs/atlas.png)
+![An underground river between layered deepslate ledges, with vines and a sloping gravel bank](docs/karst-banks-a6.png)
 
-## Девять регионов на одной карте
+Some underground rivers used to hit a perfectly straight wall where a nearby structure stopped the cave carver. In α6, rock ledges project from the cave side of that boundary. The river keeps its bed. Higher up, passages can open through thin rock into existing dry caves.
 
-Внутри мода собраны 36 фрагментов земной поверхности размером примерно 10 × 10 км каждый. Сид определяет выбор и поворот фрагмента, а температура, высота и удалённость от океана влияют на то, где проявится его форма. Соседние участки плавно переходят друг в друга. В каждом мире получается своя география.
+<details>
+<summary><strong>Compare the same bend in α5 and α6</strong></summary>
 
-| Где искать | Что можно встретить |
+| 3.2 α5 | 3.2 α6 |
 | --- | --- |
-| Холодные берега и низины | Норвежские фьорды, заливы и островки Северной Карелии |
-| Умеренные широты | Английские холмы, гряды Шотландского нагорья и лесистые отроги японского полуострова Кии |
-| Высокогорья | Долины Швейцарских Альп, алтайские хребты, гребни Патагонии и ледниковые ложбины Южных Альп Новой Зеландии |
+| ![The previous flat wall](docs/karst-banks-a5.png) | ![The new layered wall](docs/karst-banks-a6.png) |
 
-Регион задаёт форму рельефа внутри существующих биомов. Поэтому искать его через `/locate biome` бесполезно. В сборке с Nature’s Spirit на склоне может вырасти лес суги, а в обычном мире деревья подберёт Minecraft.
+Both captures come from fresh Homestead test worlds at the same camera position. For a close comparison, use spectator mode and night vision.
 
-## Три остановки на сиде 25
+```text
+Seed  -5847873744340940644
+/tp @s 230.3926 -17.3104 260.6104 -28.77 8.83
+```
 
-![Карты поверхности из тестового сохранения Homestead, каждый участок 128 на 128 блоков](docs/sites.png)
+The exact view depends on the mod list, settings and structure placements. See [field notes](#field-notes) for the measurements.
 
-На картах показаны верхние блоки из сохранения Homestead с Tectonic. Создай обычный мир с сидом **25**, разреши команды и включи `/gamemode spectator`. Для обзора склонов пригодится дальность прорисовки от 16 чанков.
+</details>
 
-| Место | Перепад поверхности | Камера |
-| --- | ---: | --- |
-| Патагония | 119 блоков | `/tp @s -2272 215 -4800 90 22` |
-| Новая Зеландия | 122 блока | `/tp @s -672 236 -4768 135 22` |
-| Японский лес суги | 62 блока | `/tp @s 224 167 -3072 117 18` |
+## A pocket atlas
 
-При другом составе модов и настройках пейзаж может отличаться. [Ещё шесть маршрутов](GUIDE.md#примеры-в-homestead) · [Карта до и после](docs/region.png) · [Профили высот](docs/profiles.png) · [Устье фьорда](docs/fjord.png)
+The mod stores four small heightmaps per region inside the JAR. It rotates, reflects and blends them according to the seed and local terrain. A region can influence several biomes, and the same biome can sit on different landforms. The atlas works offline.
 
-## Под пологом леса
+| Landscape | Sources of relief |
+| --- | --- |
+| Sheltered valleys and rolling hills | The English Cotswolds · Scottish Highlands · Tuscany |
+| Lakes, fjords and high passes | Finnish Karelia · Norwegian fjords · Swiss Alps |
+| Long ridges and glacial valleys | Altai · Patagonia · New Zealand’s Southern Alps |
+| Forested slopes and open plains | Japan’s Kii Peninsula · North American prairie · East African savanna |
 
-Плотные участки леса сменяются редколесьем и полянами. Между стволами встречаются вывороченные корни, сухостой, трухлявые пни и грибные поляны. На влажных горных склонах среди мха и папоротников цветут азалии.
+## Installation
 
-![Сравнение распределения деревьев и полян на одном сиде](docs/forest.png)
+| Minecraft Java | Loader | Runtime | Release |
+| --- | --- | --- | --- |
+| **1.21.1** | NeoForge **21.1.267** tested | Java **21** | [3.2.0-alpha.6 · Pre-release](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/v3.2.0-alpha.6) |
 
-За опушкой можно встретить пастбища с каменными изгородями, пятна полевых цветов и дорожки между деревнями. У рек появляются небольшие мосты, а в горах ручьи спускаются каскадами.
+1. Back up your world. For a first look, create a fresh world using the normal Overworld preset.
+2. Place [the mod JAR](https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.6/living-landscapes-3.2.0-alpha.6.jar) in `mods/`. Remove older copies of Living Landscapes or Bushify. Both use the same registry ID, `bushify`.
+3. Install the same mod version on the client and server. Install each optional mod’s own dependencies separately.
+4. Explore **new chunks**. Existing terrain stays as saved. Changing a terrain stack mid-world can leave visible seams.
 
-## Установка
+The loader range declared by the JAR is `[21.1.219,21.2)`. The build above is the one used for the in-game checks.
 
-> [!IMPORTANT]
-> **3.0 — альфа.** Для первого знакомства создай отдельный мир. Перед обновлением сделай резервную копию сохранения. На границах старых и новых чанков возможны уступы, а на новом рельефе может измениться планировка построек.
+## Integrations
 
-1. Установи Minecraft Java 1.21.1 и NeoForge. Проверенная версия загрузчика — **21.1.267**.
-2. Скачай [JAR мода](https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.0.0-alpha.3/living-landscapes-3.0.0-alpha.3.jar) и положи в `mods`. Оставь только одну версию Living Landscapes или Bushify. Оба используют идентификатор `bushify`.
-3. Для сетевой игры поставь одинаковую версию на клиент и сервер.
+**Read the middle column for a standalone playthrough.** The right column describes what changes when you add a mod. Versions in the first two tables identify the Homestead builds inspected for this release. The terrain adapter checks both version strings exactly. A build loading successfully does not verify every feature combination.
 
-**Дополнительные моды не обязательны.** Атлас занимает 2,25 МиБ и загружается из JAR без интернета. В Homestead проверена связка Tectonic **3.0.28** и Lithostitched **1.8.1**. Для других версий Tectonic адаптер рельефа отключается. [Подробности интеграций и результаты проверок](CONNECTOR.md)
+### Terrain, ecology and settlements
 
-## Для разработчиков
+| Optional mod and version | Living Landscapes alone | With the mod |
+| --- | --- | --- |
+| **Tectonic 3.0.28 + Lithostitched 1.8.1** | The built-in inland relief pack works with Minecraft’s Overworld terrain. | Tectonic shapes the broad terrain. The dedicated adapter uses its density functions and adds regional relief. Both versions must match, with no competing generator detected. |
+| **Regions Unexplored 0.6.3** | Local grasses, shrubs and trees use vanilla and Living Landscapes blocks. | Regional profiles recognize its habitats and can select frozen grass, bladed grass or clover where they survive. |
+| **Nature’s Spirit 2.3.2** | Meadows and wetland edges use the built-in plant palette. | Regional profiles can use frigid grass, scorched grass, lush ferns and melic grass. **TerraBlender 4.1.0.8** handles placement in the tested pack. |
+| **Geophilic 3.7** | Normal understory cover in vanilla biomes. | The additional cover calculation uses a 0.76 multiplier in vanilla biomes to limit crowding. |
+| **Wilder Flowers 1.1.0** | Paths and farm sites recognize the built-in low vegetation. | Planners also recognize its clovers and moody wildflowers as soft ground cover where supported. |
+| **Integrated Villages 1.3.3** | Road planning looks for vanilla village candidates. | Adds regular villages and reads the setting that disables vanilla villages, so roads can skip cancelled destinations. |
+| **Repurposed Structures 7.5.22** | Vanilla village routes and crossings. | Adds the Overworld village structure set to the planner. |
+| **Dungeons and Taverns 4.4.4** | Vanilla village routes and crossings. | Adds birch, jungle and swamp village sets from `nova_structures`. |
 
-[Сборка из исходников](GUIDE.md#локальная-сборка) · [Подготовка атласа](earth.py) · [Генератор рельефа](src/EarthAtlas.java) · [Сообщить об ошибке](https://github.com/sofutoandowettox/Living-Landscapes/issues)
+### Farming, caves and atmosphere
 
-Для воспроизведения ошибки укажи сид, координаты, версию мода и состав сборки. Перед публикацией логов удали личные данные.
+| Optional mod and version | Living Landscapes alone | With the mod |
+| --- | --- | --- |
+| **Farmer’s Delight 1.3.4** | Yarrow fills wild vegetable patches. No cutting board is required. | Wild crop patches and six cutting-board recipes. Reeds and feather grass give straw. Four flowers give dyes. |
+| **Corn Delight 1.2.10** | Wheat fills the field plans reserved for corn. | Rows of field corn drop Corn Delight corn and seeds. Homestead also uses **Mysterious Mountain Lib 1.3.16**. |
+| **Bountiful Fares 3.0.13** | Farm orchards use oak. | Apple logs and foliage replace oak in orchards, with flowering leaves when available. |
+| **Naturalist 2.0.7** | Farm ponds include water and lily pads. | The pond builder can also place a duck. |
+| **Galosphere 1.5.5** and **YUNG’s Cave Biomes 3.1.1** | Karst avoids lush caves, dripstone caves and the Deep Dark. | The cave filter also leaves these mods’ specialist biomes to their own generators. This is a placement safeguard. |
+| **BCLib 21.0.29** | Standard client fog events apply the local atmosphere. | A client hook also handles fog when BCLib’s custom renderer takes over. |
+| **Iris 1.8.14-beta.1+mc1.21.1** | Living Landscapes controls its own mist and coastal effects. | An active shader pack suppresses overlapping effects. The Homestead captures used Iris with shaders off. |
+| **Immersive Winds 0.9** | Wind-shaped meadow patterns and local atmosphere work independently. | The optional client bridge reads wind direction and strength for plant particles, mist and sea spray. **See the lantern warning below.** |
 
-Карты высот подготовлены из [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/). При распространении сохраняй [уведомление об источнике и условиях использования](EARTH-NOTICE.txt).
+Farmer’s Delight **1.3.4+** and Corn Delight **1.2.10+** are optional minimum versions in the mod metadata. The other version numbers above are reference builds unless marked exact.
+
+> [!WARNING]
+> **Immersive Winds and Amendments.** Amendments 2.2.7 blocks stock Immersive Winds through 0.9 because the client lantern mixin can change wall-lantern registration. The combined test used a private wind build with the lantern subsystem removed, Sinytra Connector 2.0.0-beta.17 and Forgified Fabric API 0.116.15+2.3.6. That build is **not distributed here**. If you use Amendments, leave stock 0.9 disabled. The Living Landscapes wind toggle cannot resolve a loader conflict.
+
+<details>
+<summary><strong>Alternative terrain stacks, fallback behavior and separate compatibility fixes</strong></summary>
+
+These paths are implemented or documented from earlier profiles. They were outside the standard α6 test configuration.
+
+| Alternative | Without it | When detected |
+| --- | --- | --- |
+| **GeoGradient 2.3.0** | Local warmth combines biome temperature, elevation and a climate noise adjustment. | Omits the extra temperature noise so the geographical climate has more influence. |
+| **Dynamic Waters 14.1.0** | Local spring, cascade and hollow-lake generation is available. | Disables that surface water pass and the dedicated terrain adapter. Underground karst has its own switch. |
+| **Natural Philosophy 4.1.0** | Regular vegetation cover. | Halves the cover calculation. Avoid combining it with Geophilic because their vanilla biome files overlap. |
+| **Other Tectonic versions, or a missing Lithostitched match** | Standalone relief is available when no external generator is detected. | Neither built-in terrain pack is selected. Vegetation and other independent features remain available. |
+| **Terralith, TerraForged, ReTerraForged, OTG, Big Globe, Terrain Diffusion** | The built-in relief pack can run. | Recognized mod IDs disable both relief packs. This guard is not a compatibility certification. |
+| **Towns and Towers** | Vanilla village candidates. | The planner recognizes `towns_and_towers:towns`. No version was verified in this profile. |
+
+Homestead also used **Sodium 0.8.15** and **Particle Rain 4.0.4**. They were present during testing and have no dedicated adapter. Flowering field forms use flower tags to help map rendering, including **Xaero’s World Map 1.47.0**.
+
+Two **separate** Homestead fixes covered Galosphere resources and Create 6.0.10 recipes (`bushify-galosphere-resources` 1.0.2), and Small Ships 2.0.2 (`bushify-smallships-compat` 1.0.0). The main JAR includes neither fix.
+
+</details>
+
+## Field notes
+
+**Tuning.** After the first launch, open `config/bushify-common.toml`. Use `karstSystems` for tunnels and rivers, `caveGeology` for rock formations, and `caveBotanica` and `earthMaterials` for plants and stone. On the surface, try `fieldFrequencyPercent`, `treeAgeVariation`, `villageRoads` and `riverBridges`. Client wind effects use `immersiveWindEffects` in `config/bushify-client.toml`.
+
+**Checking the terrain adapter.** Search `logs/latest.log` for `[Bushify] Living Landscapes adapter=true` when using the exact Tectonic pair. A standalone world normally reports `false` here. Check `external terrain=false` for the standalone path.
+
+**Testing.** The [route check](qa/check_routes.py) reads saved chunks and estimates where a player can move with two clear blocks overhead, a one-block step and no diving. In a 64 × 64 sample at the pictured bend, the connected water surface with headroom grew from **374 to 430 blocks** between α5 and α6. The [ore check](qa/check_vein.py) looks for isolated ore blocks at the pictured river bend. These are local samples, not a guarantee that every cave connects.
+
+<details>
+<summary><strong>Build from source and report a worldgen issue</strong></summary>
+
+The current build scripts use a Windows PrismLauncher library cache. Launch Minecraft 1.21.1 with NeoForge 21.1.267 once, then use Python 3.11+ and a JDK with Java 21 support from the repository root.
+
+```powershell
+python build.py
+python verify.py
+```
+
+The output is `build/bushify-3.2.0-alpha.6.jar`. The release asset is renamed for readability. The bundled atlas is ready to use. Rebuilding the elevation data is optional.
+
+[Report an issue](https://github.com/sofutoandowettox/Living-Landscapes/issues) with your seed, coordinates, dimension, mod versions and whether the chunks were newly generated. Remove personal information from logs before posting.
+
+[Terrain adapter](src/Connector.java) · [Elevation sampling](src/EarthAtlas.java) · [Cave carver](src/Karst.java) · [Technical history in Russian](CONNECTOR.md)
+
+</details>
+
+---
+
+<p align="center"><img src="icon.png" width="64" alt="Living Landscapes icon"></p>
+
+**Living Landscapes** was originally released as **Bushify**. Mod code is All Rights Reserved. The atlas and mountain profiles in the header use [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/). Keep the [source credits and redistribution terms](EARTH-NOTICE.txt) with the data.

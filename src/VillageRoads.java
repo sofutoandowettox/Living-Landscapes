@@ -1,6 +1,8 @@
 package bushify;
 
 import java.util.*;
+import com.google.common.cache.CacheBuilder;
+import java.util.concurrent.ExecutionException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.*;
 import net.minecraft.world.level.*;
@@ -42,9 +44,9 @@ public final class VillageRoads extends Feature<NoneFeatureConfiguration> {
             return false;
         }
     }
-    private static class Cache extends LinkedHashMap<Key,Boolean>{
+    private static final class Cache {
         final boolean omitVanilla=vanillaDisabled();
-        protected boolean removeEldestEntry(Map.Entry<Key,Boolean> e){return size()>4096;}
+        final com.google.common.cache.Cache<Key,Boolean> candidates=CacheBuilder.newBuilder().maximumSize(4096).build();
     }
     private static boolean village(WorldGenLevel w,StructureSet set,ChunkPos pos,boolean omitVanilla){
         var level=w.getLevel();
@@ -78,12 +80,12 @@ public final class VillageRoads extends Feature<NoneFeatureConfiguration> {
                 var pos=grid.getPotentialStructureChunk(w.getSeed(),i*s,j*s);
                 if(Math.hypot(pos.getMiddleBlockX()-x,pos.getMiddleBlockZ()-z)>RANGE+32) continue;
                 var key=new Key(id,pos.toLong());
-                Boolean ok;
-                synchronized(cache){ok=cache.get(key);}
-                if(ok==null){
-                    ok=grid.isStructureChunk(state,pos.x,pos.z) && village(w,ref.value(),pos,cache.omitVanilla);
-                    synchronized(cache){cache.put(key,ok);}
-                }
+                // Adjacent chunks can request the same costly generation point concurrently.
+                boolean ok;
+                try{
+                    ok=cache.candidates.get(key,()->grid.isStructureChunk(state,pos.x,pos.z)
+                            && village(w,ref.value(),pos,cache.omitVanilla));
+                }catch(ExecutionException e){throw new IllegalStateException("Village prediction failed at "+pos,e.getCause());}
                 if(ok && !sites.contains(pos)) sites.add(pos);
             }
         }

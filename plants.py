@@ -58,13 +58,104 @@ def exotic(name,dot,rng):
         dot(8,6,"ffd065")
         dot(7,7,"ffe282")
 
+SHRUBS=("ground_rose","woodland_rose","blooming_rose","hazel","rhododendron","ivory_rhododendron","young_spruce")
+
+BUSHES=SHRUBS[:4]
+
+def shrub_icon(key,dot,shoot=0):
+    # Reuse the icon's leaf clusters, fruit and palette on asymmetric outer branches.
+    if key=="young_spruce":
+        for y in range(2,16):dot(7,y,"553b26");dot(8,y,"88603c")
+        for y,w in [(10,7),(7,5),(4,4),(1,2)]:
+            for i in range(-w,w+1):
+                for j in range(3):
+                    dot(7+i,y+abs(i)//2+j-1,("70a57b","39725c","1e453e")[j])
+        return
+    low=key=="ground_rose"
+    hazel=key=="hazel"
+    colors=("24422a","396235","69943b","a4c852") if not hazel else ("39461d","647326","9baa39","d2d565")
+    sprays=([(2,9),(6,6),(10,8),(13,6),(6,10)] if low else
+            [(2,6),(5,3),(10,2),(13,6),(5,9),(10,8)] if hazel else
+            [(2,7),(5,4),(8,2),(12,5),(10,9),(5,10)])
+    if shoot:
+        sprays=([(2,5),(6,2),(11,6),(5,9)] if shoot==1 else [(4,7),(9,2),(13,5),(10,9)])
+    for x,y in sprays:
+        for j in range(y,16):
+            u=round(x+(7.5-x)*(j-y)/(15-y))
+            dot(u,j,"57412a")
+            if j<13:dot(u+1,j,"826034")
+    for x,y in sprays:
+        for dy,row in enumerate(("..23.",".3232","23211",".110.","..0..")):
+            for dx,c in enumerate(row):
+                if c!=".":dot(x+dx-2,y+dy-1,colors[int(c)])
+    if hazel:
+        nuts=[(4,8),(12,9),(9,5)] if not shoot else ([(4,7),(6,8)] if shoot==1 else [(10,6),(12,7)])
+        for x,y in nuts:
+            dot(x,y,"e2af55");dot(x+1,y,"ac6d30");dot(x,y+1,"7d4827")
+    elif key in ("ground_rose","woodland_rose"):
+        hips=[(3,9),(10,8)] if low else [(5,4),(12,6),(8,10)]
+        if shoot:hips=[(2,5),(6,9)] if shoot==1 else [(9,2),(13,6)]
+        for x,y in hips:
+            dot(x,y,"f58847");dot(x+1,y,"bc3922");dot(x,y+1,"8c2826")
+    else:
+        palette={"blooming_rose":("a32745","e64868","ff9e99"),
+                 "rhododendron":("952253","e05395","ffabd4"),
+                 "ivory_rhododendron":("b77d52","f9d59b","fffbe1")}[key]
+        flowers=[(3,6),(8,2),(12,5),(8,9)] if not shoot else ([(3,5),(10,7)] if shoot==1 else [(9,2),(12,7)])
+        for x,y in flowers:
+            for dy,row in enumerate((".22.","21*1",".110","..0.")):
+                for dx,c in enumerate(row):
+                    if c!=".":dot(x-2+dx,y-1+dy,"ffdd64" if c=="*" else palette[int(c)])
+
+def plant_item(jar,key,base):
+    if key in SHRUBS:
+        tex="bushify:item/"+key
+        jar.writestr("assets/bushify/textures/item/"+key+".png",tile("icon_"+key))
+        base["display"]=hand_display(key)
+    elif key=="field_sunflower":
+        tex="minecraft:block/sunflower_front"
+    else:
+        name={"reed":"reed_tip","field_corn":"corn_tip","royal_fern":"frond","hanging_bough":"bough"}.get(key,key)
+        tex="bushify:block/"+name
+    face={"texture":"#sprite","uv":[0,0,16,16]}
+    if key in ("woodrush","bank_sedge","royal_fern"):face["tintindex"]=0
+    gui={"textures":{"sprite":tex,"particle":tex},"gui_light":"front","ambientocclusion":False,
+         "elements":[{"from":[0,0,8],"to":[16,16,8],"shade":False,"faces":{"south":face}}]}
+    return {"loader":"neoforge:separate_transforms","gui_light":"front","textures":{"particle":tex},
+            "base":base,"perspectives":{"gui":gui}}
+
 def tile(name):
     rng = Random(name if name != "ivory" else "pink")
     pixels = [[None]*16 for _ in range(16)]
     def dot(x,y,c):
         if 0<=x<16 and 0<=y<16:
             pixels[y][x]=bytes.fromhex(c)+b"\xff"
-    if name.startswith("leaf_litter"):
+    if name.startswith("cave_"):
+        from botanica import draw_tile
+        draw_tile(name[5:],dot,rng)
+    elif name.startswith("icon_"):
+        shrub_icon(name[5:],dot)
+    elif name.startswith("wind_"):
+        # Side view, bent along +Z. The front plane uses the ordinary grass texture.
+        oat=name=="wind_red_oat_grass"
+        colors=("70552a","a57934","d2a44c","e9ca83") if oat else ("786532","b08c43","dcba6a","f0db9d")
+        for i in range(18):
+            root=rng.randrange(2,10)
+            height=rng.randrange(5,11) if i<14 else rng.randrange(11,14)
+            reach=rng.randrange(-2,6) if i<14 else 6
+            for k in range(height):
+                x=root+round(reach*(k/height)**1.55)
+                dot(x,15-k,colors[k*4//height])
+            if i>=14:
+                for j,col in enumerate(("9c4326","ca6433","f4af64") if oat else ("d6b465","f6df9e","fff2c3")):
+                    dot(x+j//2,16-height-j,col)
+                    dot(x+j//2+1,16-height-j,col)
+    elif name.startswith("shoot_"):
+        shrub_icon(name[6:-1],dot,int(name[-1]))
+    elif name.startswith("stump_"):
+        from forest_floor import stump_tile
+        stump_tile(name,dot,rng)
+    elif name.startswith("leaf_litter"):
         from forest_floor import litter
         litter(int(name[-1]) if name[-1].isdigit() else 0,dot)
     elif name in EXOTICS:
@@ -214,6 +305,15 @@ def spray(tex,x,z,w,y,h,angle,axis="y"):
             "rotation":{"origin":[x,y,z],"axis":axis,"angle":angle}}
 
 TUFTS=set(EXOTICS)|set(harvest.FLOWERS)|{"wild_lupine","yellow_iris","woodrush","bank_sedge","feather_grass","rapeseed","field_wheat"}
+def windswept(key,i):
+    width,height=[(16,16),(13,12),(15,18)][i]
+    side=spray("bent",8,10,16,0,height*.92,0,"z")
+    side["faces"]["east"]["uv"]=[16,0,0,16]
+    parts=[spray("stalk",8,7,width,0,height,22.5,"x"),side]
+    if i==2: parts.append(spray("stalk",5,9,10,0,11,22.5,"x"))
+    return {"parent":"minecraft:block/block","render_type":"minecraft:cutout","ambientocclusion":False,
+            "textures":{"particle":"#stalk","stalk":"bushify:block/"+key,"bent":"bushify:block/wind_"+key},"elements":parts}
+
 def tuft(key,i):
     # Stems share a root plane, with uneven side shoots in the fuller variants.
     shapes=[[(8,8,16,16)],[(6,10,12,12)],[(10,6,14,17),(4,11,9,10)],
@@ -244,27 +344,39 @@ def foliage(key,half,i):
         width=(14 if top else 20) if conifer else 16
         parts=[spray(tex,8,8,width,0,16,d) for d in (-45,45)]
         if conifer: parts.extend(spray(tex,8,8,width-2,0,16,0,axis) for axis in ("x","z"))
+    elif key in BUSHES:
+        h={"ground_rose":10,"woodland_rose":16,"blooming_rose":17,"hazel":18}[key]
+        # Short biome-tinted shoots stay within the coloured canopy.
+        parts=[spray("twig",8,8,13,0,h*.72,45),spray("twig2",8,8,12,0,h*.68,-45)]
+        for j,axis in enumerate(("x","z")):
+            for d in (-1,1):
+                tex="shoot_"+key+str(1+(j+i+(d>0))%2)
+                parts.append(spray(tex,8+d,8-d*j,16,0,h-j-d*i-(1 if d<0 else 0),22.5*d,axis))
+        if key=="hazel":
+            parts.extend(spray("shoot_hazel"+str(n),8,8,17,0,14,angle)
+                         for n,angle in [(1,45),(2,-45)])
     else:
-        bloom={"rhododendron":"pink","ivory_rhododendron":"ivory","blooming_rose":"rose"}.get(key)
+        bloom={"rhododendron":"pink","ivory_rhododendron":"ivory"}.get(key)
         if half=="lower": bloom=None
-        h=10 if key=="ground_rose" else (15 if top else 17)
-        if half=="lower": h=19
-        if key=="hazel": h=18
+        h=19 if half=="lower" else 15 if top else 17
         parts=[spray("twig",8,8,17,0,h-i,45),spray("twig2",8,8,16,0,h,-45)]
         for j,axis in enumerate(("x","z")):
             for d in (-1,1):
                 tex=bloom if bloom and (d==1 or j==i) else "twig2" if j else "twig"
                 parts.append(spray(tex,8+d*(1+j),8-d*j,13,0,h-2-j-d*i,22.5*d,axis))
-        if key=="hazel":
-            parts.extend(spray("twig",8,8,14,1,12,45*d,"z") for d in (-1,1))
     refs={f["texture"][1:] for part in parts for f in part["faces"].values()}
     textures={t:"bushify:block/"+t for t in sorted(refs)}
     textures["particle"]="#"+sorted(refs)[-1]
-    return {"parent":"minecraft:block/block","render_type":"minecraft:cutout","textures":textures,"elements":parts}
+    model={"parent":"minecraft:block/block","render_type":"minecraft:cutout","textures":textures,"elements":parts}
+    if key in BUSHES:
+        model["ambientocclusion"]=False
+        textures["particle"]="#shoot_"+key+"1"
+    return model
 
 def add_plants(jar,put,languages):
     res="assets/bushify/"
-    for name in (*EXOTICS,*harvest.FLOWERS,"field_wheat","rapeseed","corn_base","corn_tip","twig","twig2","rose","pink","ivory","reed_base","reed_tip","pine_base","pine_tip",
+    shoots=["shoot_"+key+n for key in BUSHES for n in ("1","2")]
+    for name in (*shoots,*EXOTICS,*harvest.FLOWERS,"field_wheat","rapeseed","corn_base","corn_tip","twig","twig2","rose","pink","ivory","reed_base","reed_tip","pine_base","pine_tip",
                  "woodrush","bank_sedge","wild_lupine","yellow_iris","feather_grass"):
         jar.writestr(res+"textures/block/"+name+".png",tile(name))
     jar.writestr(res+"textures/particle/firefly.png",tile("firefly"))
@@ -295,18 +407,23 @@ def add_plants(jar,put,languages):
                 for i,name in enumerate(names):
                     refs.append({"model":("bushify" if i else "minecraft")+":block/"+name,"weight":WEIGHTS[i]})
             else:
-                count=5 if key in TUFTS else 2 if key in ("hazel","ground_rose","woodland_rose","blooming_rose") else 1
+                count=5 if key in TUFTS else 2 if key in BUSHES else 1
                 for i in range(count):
                     name=key+("_"+half if half else "")+("_alt"+str(i) if i else "")
                     put(res+"models/block/"+name,foliage(key,half,i))
                     weight=(5,2,3,2,3)[i] if key in TUFTS else 1
                     refs.extend({"model":"bushify:block/"+name,"y":r,"weight":weight} for r in range(0,360,90))
             variants["half="+half if half else ""]=refs
+        if key in ("feather_grass","red_oat_grass"):
+            jar.writestr(res+"textures/block/wind_"+key+".png",tile("wind_"+key))
+            variants={"wind=0":variants[""]}
+            for i in range(3):
+                put(res+"models/block/"+key+"_wind"+str(i),windswept(key,i))
+            for n in range(4):
+                variants["wind="+str(n+1)]=[{"model":"bushify:block/"+key+"_wind"+str(i),
+                                           "y":n*90,"weight":weight} for i,weight in enumerate((5,3,2))]
         put(res+"blockstates/"+key,{"variants":variants})
-        item={"parent":refs[0]["model"]}
-        if key in ("ground_rose","woodland_rose","blooming_rose","hazel","rhododendron","ivory_rhododendron","young_spruce"):
-            item["display"]=hand_display(key)
-        put(res+"models/item/"+key,item)
+        put(res+"models/item/"+key,plant_item(jar,key,{"parent":refs[0]["model"]}))
         cond=[{"condition":"minecraft:survives_explosion"}]
         if tall: cond.append({"condition":"minecraft:block_state_property","block":"bushify:"+key,"properties":{"half":"lower"}})
         if key in harvest.HARVEST:

@@ -62,10 +62,33 @@ public final class Atmosphere {
             return;
         }
         if(client.isPaused() || ++tick%4!=0) return;
+        WindEffects.sample(level,camera.getBlockPosition(),tick);
         active=!SHADERS.getAsBoolean();
         if(!active){mist=warm=0;return;}
         var p=camera.getBlockPosition();
         float sky=Mth.clamp((level.getBrightness(LightLayer.SKY,p)-5)/10f,0,1);
+        if(sky==0 && Bushify.CAVE_FOG.get() && p.getY()<level.getSeaLevel()
+                && level.getHeight(Heightmap.Types.MOTION_BLOCKING,p.getX(),p.getZ())>p.getY()+12
+                && Caverns.ordinary(level.getBiome(p))){
+            boolean lava=false,water=false;
+            for(var side:Direction.values()){
+                var q=p.relative(side,3);
+                if(!level.hasChunkAt(q))continue;
+                var fluid=level.getFluidState(q);
+                lava|=fluid.is(FluidTags.LAVA);
+                water|=fluid.is(FluidTags.WATER);
+            }
+            mist=Mth.lerp(.18f,mist,water?.61f:lava?.48f:.28f);
+            warm=Mth.lerp(.18f,warm,lava?.9f:water?-.8f:-.25f);
+            if(tick%12==0){
+                var r=level.random;
+                var q=p.offset(r.nextInt(13)-6,r.nextInt(5)-1,r.nextInt(13)-6);
+                if(level.hasChunkAt(q) && level.isEmptyBlock(q))
+                    level.addParticle(lava?ParticleTypes.ASH:water?ParticleTypes.WHITE_ASH:ParticleTypes.MYCELIUM,
+                        q.getX()+.5,q.getY()+.5,q.getZ()+.5,0,0,0);
+            }
+            return;
+        }
         float heat=0,wet=0;
         int n=0;
         for(int dx=-12;dx<=12;dx+=12)for(int dz=-12;dz<=12;dz+=12){
@@ -90,7 +113,7 @@ public final class Atmosphere {
             surf(level,p,rain);
         float haze=Mth.clamp(wet*(.23f+.77f*dawn+.37f*dusk)+.25f*rain,0,1)*(1-.7f*high);
         float tint=Mth.clamp((heat/n-.65f)*1.15f-high-.35f*wet-.25f*rain,-1,1);
-        mist=Mth.lerp(.18f,mist,sky*haze);
+        mist=Mth.lerp(.18f,mist,sky*haze*(1-.45f*WindEffects.speed));
         warm=Mth.lerp(.18f,warm,sky*tint*(.62f+.38f*Math.max(dawn,dusk)));
     }
 
@@ -117,7 +140,7 @@ public final class Atmosphere {
                     double u=x+.5+.39*d.getStepX()+spread*side.getStepX();
                     double v=z+.5+.39*d.getStepZ()+spread*side.getStepZ();
                     level.addParticle(j%3==0?ParticleTypes.BUBBLE_POP:ParticleTypes.SPLASH,
-                        u,y+.93,v,-d.getStepX()*.045,.04+(.045+rain*.05)*(rock?2:1)*r.nextDouble(),-d.getStepZ()*.045);
+                        u,y+.93,v,-d.getStepX()*.045+WindEffects.x*.065,.04+(.045+rain*.05)*(rock?2:1)*r.nextDouble(),-d.getStepZ()*.045+WindEffects.z*.065);
                 }
                 if(!seenSurf && Boolean.getBoolean("bushify.qa.coast")){
                     System.out.println("COAST_SURF "+p+" particles="+count);

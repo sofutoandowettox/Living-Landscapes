@@ -16,7 +16,7 @@ final class ForestFloor {
     private final long seed;
     private final List<VillageRoads.Link> roads;
     private final List<BlockPos> soil=new ArrayList<>(), shade=new ArrayList<>();
-    private final double damp;
+    private final double damp,age;
     static boolean enabled(){
         return Countryside.DEADWOOD.get() || Countryside.MOSS.get() || Countryside.LITTER.get() || Countryside.FUNGI.get();
     }
@@ -26,6 +26,8 @@ final class ForestFloor {
     private ForestFloor(WorldGenLevel w,BlockPos c){
         this.w=w;center=c;
         seed=FieldPlan.mix(w.getSeed()^c.getX()*73428767L^c.getZ()*912931L^0x6a247cL);
+        age=Countryside.AGES.get()?ForestStand.age(w.getSeed(),c.getX(),c.getZ(),w.getBiome(c),
+                Connector.opening(w.getSeed(),c.getX(),c.getZ())):.5;
         damp=Math.clamp(Connector.sample(w,c).moisture()*.7+
             Connector.noise(w.getSeed()^0x56b1,c.getX(),c.getZ(),30)*.3,0,1);
         roads=Countryside.ROADS.get() && w.getLevel().getServer().getWorldData().worldGenOptions().generateStructures()
@@ -58,9 +60,9 @@ final class ForestFloor {
         boolean changed=false;
         if(Countryside.DEADWOOD.get()){
             var r=RandomSource.create(seed);
-            double age=Connector.noise(w.getSeed()^0x781acL,center.getX(),center.getZ(),37);
+            double decay=Countryside.AGES.get()?age:Connector.noise(w.getSeed()^0x781acL,center.getX(),center.getZ(),37);
             double gap=Connector.opening(w.getSeed(),center.getX(),center.getZ());
-            if(gap<.82 && r.nextDouble()<.19+.57*age){
+            if(gap<.82 && r.nextDouble()<.19+.57*decay){
                 int kind=r.nextInt(10);
                 for(int n=0;n<18 && !changed;n++){
                     var p=soil.get(r.nextInt(soil.size()));
@@ -133,7 +135,7 @@ final class ForestFloor {
         if(damp<.25)return false;
         int n=0;
         for(var p:shade){
-            if(r.nextDouble()>damp*.7 || !floor(p))continue;
+            if(r.nextDouble()>damp*(.42+.56*age) || !floor(p))continue;
             for(var d:Direction.Plane.HORIZONTAL){
                 var trunk=p.relative(d);
                 var state=w.getBlockState(trunk);
@@ -153,7 +155,7 @@ final class ForestFloor {
         return n>0;
     }
     private boolean fungi(RandomSource r){
-        if(shade.isEmpty() || r.nextDouble()>damp*.47)return false;
+        if(shade.isEmpty() || r.nextDouble()>damp*(.21+.52*age))return false;
         for(int n=0;n<6;n++){
             var c=shade.get(r.nextInt(shade.size()));
             var patch=new ArrayList<BlockPos>();
@@ -179,7 +181,7 @@ final class ForestFloor {
         int n=0;
         for(var p:shade){
             double fall=Connector.noise(w.getSeed()^0xf072,p.getX(),p.getZ(),6);
-            if(r.nextDouble()>Math.max(0,fall-.25)*.66 || !floor(p))continue;
+            if(r.nextDouble()>Math.max(0,fall-.25)*(.36+.60*age) || !floor(p))continue;
             w.setBlock(p,Bushify.LITTER.get().defaultBlockState(),2);
             n++;
         }

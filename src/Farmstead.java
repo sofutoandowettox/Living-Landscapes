@@ -165,7 +165,7 @@ final class Farmstead {
             if(sites[idx]==null || road[idx])break;
             p=sites[idx].below();
             clearTop(p);
-            w.setBlock(p,Blocks.DIRT_PATH.defaultBlockState(),2);
+            w.setBlock(p,RoadPlanner.path(w,p,Math.floorMod(p.hashCode(),100),Blocks.DIRT_PATH).defaultBlockState(),2);
             sites[idx]=null;
         }
     }

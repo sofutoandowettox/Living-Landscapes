@@ -20,7 +20,11 @@ def build_relief(jar,put,tectonic):
     def noise(key,octave,weights):
         put(root+"worldgen/noise/"+key,{"firstOctave":octave,"amplitudes":weights})
         return {"type":"minecraft:noise","noise":"bushify:"+key,"xz_scale":1,"y_scale":0}
+    # Outside NoiseChunk, vanilla flat_cache and cache_2d are pass-through markers.
+    shared=("valley_axis","uplands","unincised","carved","valley")
     def density(key,expr):
+        if key in shared:
+            expr={"type":"bushify:point_memo","slot":shared.index(key),"input":expr}
         put(root+"worldgen/density_function/"+key,{"type":"minecraft:flat_cache",
             "argument":{"type":"minecraft:cache_2d","argument":expr}})
         return "bushify:"+key
@@ -48,7 +52,7 @@ def build_relief(jar,put,tectonic):
     trunk=density("trunk",{"type":"minecraft:abs","argument":noise("gullies",-8,[1,.42,.18])})
     branch=density("branch",{"type":"minecraft:abs","argument":noise("tributary",-7,[1,.36,.15])})
     def tributaries(main,continents):
-        return {"type":"minecraft:flat_cache","argument":{"type":"bushify:tributaries",
+        return {"type":"minecraft:flat_cache","argument":{"type":"bushify:tributaries","horizontal":True,
             "main":main,"continents":continents,"trunk":"bushify:gullies","branch":"bushify:tributary"}}
     if tectonic:
         put(root+"lithostitched/worldgen_modifier/tributaries",{
@@ -120,7 +124,7 @@ def build_relief(jar,put,tectonic):
     noise("grain",-6,[1,.48,.21])
     base_offset={"type":"lithostitched:wrapped_marker"} if tectonic else "minecraft:overworld/offset"
     profile={
-        "type":"bushify:geography","surface":add(base_offset,delta),
+        "type":"bushify:geography","horizontal":True,"surface":add(base_offset,delta),
         "spine":spine,"uplands":uplands,"trunk":"bushify:gullies","branch":branch,
         "continents":"tectonic:noise/raw_continents" if tectonic else "minecraft:overworld/continents",
         "river":channel,"temperature":"minecraft:overworld/temperature" if tectonic else "bushify:temperature",

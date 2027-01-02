@@ -58,8 +58,8 @@ enum Ecosystem {
                     : patch>.64?Bushify.LUPINE.get():Bushify.YARROW.get();
             case PASTURE -> shaded?null:patch>.72?Bushify.BUTTERCUP.get()
                     : band>.60?Bushify.CLOVER.get():Blocks.SHORT_GRASS;
-            case STEPPE -> shaded || band<.39?null:patch>.78?Bushify.YARROW.get()
-                    : band>.66?Bushify.OAT.get():Bushify.FEATHER.get();
+            case STEPPE -> shaded || band<.25?null:patch>.78?Bushify.YARROW.get()
+                    : band>.66?Bushify.OAT.get():patch>.59?Blocks.TALL_GRASS:Bushify.FEATHER.get();
             case MEDITERRANEAN -> band>.72 && patch>.64?Bushify.BLOOM.get()
                     : site.dry()?Bushify.OAT.get():patch>.54?Bushify.LUPINE.get():Bushify.FEATHER.get();
             default -> null;

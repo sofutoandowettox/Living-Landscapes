@@ -12,8 +12,8 @@ final class EarthAtlas {
     private static byte[] load(){
         try(var in=EarthAtlas.class.getResourceAsStream("/bushify/earth.bin")){
             if(in==null)throw new IOException("Missing Living Landscapes earth.bin");
-            byte[] data=in.readNBytes(36*65536+1);
-            if(data.length!=36*65536)throw new IOException("Invalid Living Landscapes earth.bin");
+            byte[] data=in.readNBytes(48*65536+1);
+            if(data.length!=48*65536)throw new IOException("Invalid Living Landscapes earth.bin");
             return data;
         }catch(IOException e){throw new UncheckedIOException(e);}
     }
@@ -68,8 +68,32 @@ final class EarthAtlas {
         // Use the existing two-dimensional climate fields. The temperate Kii band
         // and the cold southern ranges meet at zero weight, never at a hard edge.
         double delta=0,remaining=1;
+        // Open country uses only the low and middle bands. Fade before the summits.
+        if(height<.65 && temp>-.45){
+            double low=ramp(.65,.25,height);
+            double plains=low*ramp(.28,.46,land)*ramp(-.45,-.295,temp)*ramp(.38,.21,temp);
+            if(plains>0){
+                double relief=sample(9,seed,x/1728,z/1728);
+                delta+=plains*.76*(.036+.22*relief-.78*height);
+                remaining-=plains;
+            }
+            double savanna=remaining*low*ramp(.25,.39,temp);
+            if(savanna>0){
+                double relief=sample(10,seed,x/2016,z/2016);
+                double target=.05+.22*relief+.245*ramp(.56,.94,relief);
+                delta+=savanna*.82*(target-.88*height);
+                remaining-=savanna;
+            }
+            double tuscany=remaining*low*ramp(-.005,.12,temp)*ramp(.42,.27,land)*ramp(.04,.135,height);
+            if(tuscany>0){
+                double relief=sample(11,seed,x/1216,z/1216);
+                delta+=tuscany*.78*(.042+.45*relief-height);
+                remaining-=tuscany;
+            }
+        }
+        if(remaining<=0)return height+weight*delta;
         if(temp<-.17 && height>.23){
-            double patagonia=ramp(-.47,-.61,temp)*ramp(.19,.32,land)*ramp(.28,.56,height);
+            double patagonia=remaining*ramp(-.47,-.61,temp)*ramp(.19,.32,land)*ramp(.28,.56,height);
             if(patagonia>0){
                 double relief=sample(6,seed,x/1920,z/1920);
                 double target=.105+.35*relief+1.31*relief*relief;
@@ -86,7 +110,7 @@ final class EarthAtlas {
                 remaining-=southern;
             }
         }else if(temp>-.17 && temp<.54 && height>.105 && height<.78){
-            double kii=ramp(-.17,-.035,temp)*ramp(.54,.28,temp)*ramp(.53,.32,land)
+            double kii=remaining*ramp(-.17,-.035,temp)*ramp(.54,.28,temp)*ramp(.53,.32,land)
                     *ramp(.105,.235,height)*ramp(.78,.44,height);
             if(kii>0){
                 double relief=sample(8,seed,x/1088,z/1088);

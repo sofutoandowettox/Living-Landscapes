@@ -45,18 +45,31 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
     }
 
     enum Age { YOUNG, MATURE, OLD }
+    private static Age pick(double age,double roll){
+        double local=age+(roll-.5)*.24;
+        return local<.39?Age.YOUNG:local>.62?Age.OLD:Age.MATURE;
+    }
     private static boolean ageGroup(WorldGenLevel w,int x,int z){
         long seed=w.getSeed();
         var r=RandomSource.create(FieldPlan.mix(seed^x*73428767L^z*912931L^0x871bcL));
         double gap=Countryside.FOREST.get()?ForestStand.open(seed,x+8,z+8):0;
-        if(gap>.82 || r.nextDouble()>(gap>.32?.78:.49))return false;
-        double cohort=Connector.noise(seed^0x781acL,x+8,z+8,37)*.66+r.nextDouble()*.34;
-        Age age=gap>.54 || cohort<.36?Age.YOUNG:cohort>.60?Age.OLD:Age.MATURE;
-        int border=age==Age.OLD?5:age==Age.YOUNG?2:4;
-        int goal=age==Age.YOUNG?2+r.nextInt(3):1;
+        if(gap>.82)return false;
+        int y0=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x+8,z+8);
+        var center=new BlockPos(x+8,y0,z+8);
+        double cohort=ForestStand.age(seed,x+8,z+8,w.getBiome(center),gap);
+        Age age=pick(cohort,r.nextDouble());
+        if(r.nextDouble()>(age==Age.MATURE?.55:.86))return false;
+        int border=age==Age.OLD?5:4;
+        int goal=age==Age.YOUNG?3+r.nextInt(4):age==Age.MATURE?2:1;
+        var routes=Countryside.ROADS.get() && w.getLevel().getServer().getWorldData().worldGenOptions().generateStructures()
+                ? VillageRoads.links(w,x+8,z+8):java.util.List.<VillageRoads.Link>of();
+        // Keep young stems close enough to form a thicket, with a different centre in each chunk.
+        int cx=x+5+r.nextInt(6),cz=z+5+r.nextInt(6);
         int placed=0;
         for(int i=0;i<12 && placed<goal;i++){
-            int u=x+border+r.nextInt(16-2*border),v=z+border+r.nextInt(16-2*border);
+            int u=age==Age.YOUNG?cx+r.nextInt(7)-3:x+border+r.nextInt(16-2*border);
+            int v=age==Age.YOUNG?cz+r.nextInt(7)-3:z+border+r.nextInt(16-2*border);
+            if(routes.stream().anyMatch(link->link.near(u,v,age==Age.OLD?6:4)))continue;
             int y=w.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,u,v);
             if(y<=w.getMinBuildHeight() || y+22>=w.getMaxBuildHeight())continue;
             var p=new BlockPos(u,y,v);
@@ -93,7 +106,8 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
                     || routes.stream().anyMatch(link->link.near(u,v,6)))continue;
             var p=new BlockPos(u,y,v);
             if(!w.getBiome(p).equals(biome) || !Woodland.soil(w.getBlockState(p.below())) || Woodland.bank(w,p))continue;
-            Age age=r.nextFloat()<.24?Age.YOUNG:!edge && r.nextInt(5)==0?Age.OLD:Age.MATURE;
+            Age age=edge?(r.nextFloat()<.4?Age.YOUNG:Age.MATURE):
+                    pick(ForestStand.age(seed,u,v,biome,ForestStand.open(seed,u,v)),r.nextDouble());
             if(vintage(w,r,p,LocalTree.at(w,p),age))placed++;
         }
         if(placed>0 && Boolean.getBoolean("bushify.qa.region"))
@@ -114,8 +128,14 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
         int start=r.nextInt(4);
         if(old)for(int j=0;j<4;j++){
             var foot=root.relative(Direction.from2DDataValue(j));
-            if(r.nextBoolean() && Woodland.soil(w.getBlockState(foot.below())) && w.isEmptyBlock(foot))
-                logs.put(foot,Direction.Axis.Y);
+            if(j!=start && !r.nextBoolean())continue;
+            if(!Woodland.soil(w.getBlockState(foot.below())) || !w.isEmptyBlock(foot))continue;
+            // Uneven buttresses taper into the trunk. Keep roots off paths and out of water.
+            logs.put(foot,Direction.Axis.Y);
+            if(j==start && w.isEmptyBlock(foot.above()))logs.put(foot.above(),Direction.Axis.Y);
+            var end=foot.relative(Direction.from2DDataValue(j));
+            if(r.nextBoolean() && w.getBlockState(end.below()).is(Blocks.GRASS_BLOCK) && w.isEmptyBlock(end))
+                logs.put(end,Direction.from2DDataValue(j).getAxis());
         }
         if(pine){
             int depth=young?height-2:old?9:6;
@@ -148,6 +168,9 @@ public final class LeaningTree extends Feature<NoneFeatureConfiguration> {
         }
         for(var p:logs.keySet()){
             var s=w.getBlockState(p);
+            // An emergent trunk may pass through natural foliage, never through wood or placed leaves.
+            if(old && s.hasProperty(LeavesBlock.PERSISTENT) && s.is(net.minecraft.tags.BlockTags.LEAVES)
+                    && !s.getValue(LeavesBlock.PERSISTENT) && s.getFluidState().isEmpty())continue;
             if(!s.isAir() && !(p.equals(root) && (s.is(Blocks.SHORT_GRASS)||s.is(Blocks.FERN))))return false;
         }
         crown.removeAll(logs.keySet());

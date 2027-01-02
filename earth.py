@@ -9,7 +9,7 @@ from PIL import Image
 root=Path(__file__).resolve().parent
 cache=root/"build/earth"
 # Centres in degrees north and east, ordered England / North Karelia / Swiss Alps / Norway / Altai / Scotland
-# / Patagonia / New Zealand / Japan. Negative latitudes are south of the equator.
+# / Patagonia / New Zealand / Japan / Kansas / Serengeti / Tuscany. Negative latitudes are south of the equator.
 areas=[
 ("N51_00_W002",[(51.885,-1.827),(51.788,-1.817),(51.53,-1.56),(51.333,-1.73)]),
 ("N63_00_E029",[(63.135,29.8),(63.18,29.55),(63.30,29.26),(63.05,29.87)]),
@@ -19,7 +19,10 @@ areas=[
 ("N56_00_W005",[(56.65,-4.90),(56.77,-4.755),(56.51,-4.45),(56.89,-4.5)]),
 ("S50_00_W073",[(-49.32,-72.93),(-49.17,-72.85),(-49.415,-72.56),(-49.71,-72.927)]),
 ("S44_00_E170",[(-43.64,170.16),(-43.53,170.29),(-43.39,170.64),(-43.76,170.32)]),
-("N34_00_E135",[(34.165,135.88),(34.24,135.63),(34.075,135.74),(34.30,135.932)])]
+("N34_00_E135",[(34.165,135.88),(34.24,135.63),(34.075,135.74),(34.30,135.932)]),
+("N38_00_W097",[(38.435,-96.57),(38.72,-96.59),(38.26,-96.72),(38.83,-96.37)]),
+("S03_00_E034",[(-2.44,34.82),(-2.26,34.71),(-2.55,34.58),(-2.15,34.93)]),
+("N43_00_E011",[(43.08,11.63),(43.24,11.55),(43.37,11.41),(43.16,11.78)])]
 digests=[
     "231d2f57870274d62ab2ca523439462b83a789b4efa860c30b8bbc97f9323864",
     "bb32b2bdef6367842159ef74f015f13be88f17316aee5921ce3682216ed4a79b",
@@ -30,6 +33,9 @@ digests=[
     "1a2fc644fdc9ac7fd4a4e4c4e3d7899680839eb05d4e2cae1cb621aa7f418933",
     "63e80d603aa1ae5e5b63f700a899f9a2778cf284bba3ba319a91928ea8a64eb4",
     "c1d9053c534496b8de0f595d977c090c9a9d03ea62ad1e38c4d55ac51d9e298d",
+    "d63c75b657ede294dd05879d49a6f8af7c5ca2a458908f634a3d43354f21e3a5",
+    "f6d729c92523f1c0868ab5559fc7fcc6ccf01e3fb721be16eb71dc6bf6b854a5",
+    "40c9f102b9a5731777456a78b5f5a8fc1c1b0f90421eaf625a3f3070d2ca4f98",
 ]
 
 def source(area,digest):
@@ -63,7 +69,7 @@ def sample(t,lat,lon,region):
     else:
         assert heights.min()>0
     # A separable binomial filter suppresses isolated canopy and building spikes.
-    for _ in range(3 if region==0 else 2):
+    for _ in range(5 if region in (9,10,11) else 3 if region==0 else 2):
         for axis in (0,1):
             v=np.pad(heights,((1,1),(0,0)),mode="reflect")
             heights=((v[:-2]+2*v[1:-1]+v[2:])*.25).T
@@ -84,6 +90,6 @@ if __name__=="__main__":
         with source(area,digest) as t:
             for lat,lon in centres:
                 data.extend(sample(t,lat,lon,i).tobytes())
-    assert len(data)==36*256*256
+    assert len(data)==48*256*256
     (root/"earth.bin").write_bytes(data)
     print("earth.bin",len(data),hashlib.sha256(data).hexdigest())

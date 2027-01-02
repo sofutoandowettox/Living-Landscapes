@@ -16,9 +16,13 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
     static final TagKey<Biome> FARMS=Habitat.tag("countryside");
     static final ModConfigSpec CONFIG;
     static final ModConfigSpec.IntValue CHANCE,ENGLISH,RELIEF,CASCADES,LEANING,FREQUENCY,FOREST_ARCH_CHANCE,SIZE,DENSITY,MEADOW_DENSITY;
-    static final ModConfigSpec.BooleanValue COAST,DEADWOOD,MOSS,LITTER,FUNGI,FOREST,AGES,STREAMS,TARNS,CRAGS,ARCHES,TUNNELS,TRAILS,ROADS,BRIDGES,LANES,WALLS,FORAGE,WATER,GLADES,REGIONS,MOSAIC,FARMSITES,STOCK;
+    static final ModConfigSpec.BooleanValue BOTANICA,MATERIALS,KARST,CAVES,COAST,DEADWOOD,MOSS,LITTER,FUNGI,FOREST,AGES,WIND,STREAMS,TARNS,CRAGS,ARCHES,TUNNELS,TRAILS,ROADS,BRIDGES,LANES,WALLS,FORAGE,WATER,GLADES,REGIONS,MOSAIC,FARMSITES,STOCK;
     static {
         var b=new ModConfigSpec.Builder();
+        BOTANICA=b.define("caveBotanica",true);
+        MATERIALS=b.define("earthMaterials",true);
+        KARST=b.define("karstSystems",true);
+        CAVES=b.define("caveGeology",true);
         CHANCE=b.comment("Chance per 224-block region, on suitable grassland only.").defineInRange("fieldChance",65,0,100);
         FARMSITES=b.define("englishFarmsteads",true);
         STOCK=b.define("englishLivestock",true);
@@ -44,6 +48,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
         FUNGI=b.define("mushroomGlades",true);
         FOREST=b.define("forestStructure",true);
         AGES=b.define("treeAgeVariation",true);
+        WIND=b.comment("Wind-shaped ribbons of wild grass in open meadows and prairies.").define("windMeadows",true);
         GLADES=b.define("gladesAndSlopes",true);
         LEANING=b.comment("Chance to try a leaning tree per woodland chunk.").defineInRange("leaningTreeChance",16,0,100);
         FREQUENCY=b.comment("Percent of eligible field plans retained. Set 100 for legacy frequency.").defineInRange("fieldFrequencyPercent",30,0,100);
@@ -112,7 +117,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
                 w.setBlock(p.atY(top+3),leaves,2);
             } else {
                 if(!w.isEmptyBlock(p)) w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
-                w.setBlock(p.below(),Blocks.DIRT_PATH.defaultBlockState(),2);
+                w.setBlock(p.below(),RoadPlanner.path(w,p.below(),roll,Blocks.DIRT_PATH).defaultBlockState(),2);
                 if(i!=2) w.setBlock(p.atY(top+3),rib || roll<35 ? flowers:leaves,2);
                 if(rib || i!=2 || roll<45) w.setBlock(p.atY(top+4),roll<35 || (rib && i==2)?flowers:leaves,2);
             }
@@ -126,6 +131,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
         int x0=ctx.origin().getX() & ~15,z0=ctx.origin().getZ() & ~15;
         var plan=new FieldPlan(w.getSeed(),x0,z0,CHANCE.get(),SIZE.get(),FREQUENCY.get());
         int meadowDensity=MEADOW_DENSITY.get();
+        boolean wind=WIND.get() && meadowDensity>0 && w.getLevel().dimension()==net.minecraft.world.level.Level.OVERWORLD;
         var downs=Downs.create(w,x0,z0);
         if(downs==null && !plan.active && meadowDensity==0) return false;
         FlowerPatches patches=new FlowerPatches(w.getSeed(),x0,z0);
@@ -158,15 +164,24 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
             if(grouped){
                 int cover=kind==FieldPlan.VEGETABLES ? density/6 : wild ? meadowDensity : kind==FieldPlan.PASTURE ? meadowDensity*2/3 : density;
                 flowers=patches.choose(x,z,kind,cover,roll);
-                if(flowers==null) continue;
+                if(flowers==null && !(wild && wind && WindGrass.crest(w.getSeed(),x,z,meadowDensity)))continue;
             } else if(kind>=0 && roll>=density) continue;
             var p=site(w,x,z,wild);
             if(p==null) continue;
             var region=Ecosystem.at(w.getBiome(p));
-            if(wild && region!=Ecosystem.DEFAULT){
-                if(region==Ecosystem.STEPPE && roll>12) continue;
+            if(wild && flowers==null){
+                // Fill only unused wild sites, never the existing flower patches or farm rows.
+                if(!WindGrass.meadow(w,p) || Woodland.bank(w,p))continue;
+                double patch=Connector.noise(w.getSeed()^0x733caL,x,z,22);
+                flowers=patch>(region==Ecosystem.STEPPE?.49:.78)?Bushify.OAT.get():Bushify.FEATHER.get();
+            }else if(wild && region!=Ecosystem.DEFAULT){
                 flowers=switch(region){
-                    case STEPPE -> Bushify.FEATHER.get();
+                    case STEPPE -> {
+                        double band=Connector.noise(w.getSeed()^0x4ab981L,x,z,28);
+                        if(band<.28)yield roll<16?Blocks.SHORT_GRASS:null;
+                        if(band>.67)yield roll<20?Bushify.YARROW.get():Bushify.OAT.get();
+                        yield roll<9?Blocks.TALL_GRASS:roll<24?flowers:Bushify.FEATHER.get();
+                    }
                     case PASTURE -> roll<12?Bushify.CLOVER.get():flowers;
                     case ALPINE -> roll<12?Bushify.BELL.get():flowers;
                     default -> flowers;
@@ -174,7 +189,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
             }
             if(kind==FieldPlan.LANE){
                 if(!w.isEmptyBlock(p)) w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
-                changed |= w.setBlock(p.below(),(roll<15 ? Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
+                changed |= w.setBlock(p.below(),RoadPlanner.path(w,p.below(),roll,roll<15?Blocks.COARSE_DIRT:Blocks.DIRT_PATH).defaultBlockState(),2);
                 continue;
             }
             if(kind==FieldPlan.STONE){
@@ -185,7 +200,7 @@ public final class Countryside extends Feature<NoneFeatureConfiguration> {
             Block plant=grouped ? flowers : kind==FieldPlan.HEDGE ? (roll<15 ? Bushify.BLOOM.get():Bushify.HAZEL.get())
                     : crop(kind,u,v,roll);
             if(plant==null) continue;
-            var state=plant.defaultBlockState();
+            var state=wild?WindGrass.wild(plant,w,p):plant.defaultBlockState();
             if(!state.canSurvive(w,p)) continue;
             if(plant instanceof DoublePlantBlock){
                 if(!w.isEmptyBlock(p.above())) continue;
