@@ -62,8 +62,29 @@ SHRUBS=("ground_rose","woodland_rose","blooming_rose","hazel","rhododendron","iv
 
 BUSHES=SHRUBS[:4]
 
-def shrub_icon(key,dot,shoot=0):
-    # Reuse the icon's leaf clusters, fruit and palette on asymmetric outer branches.
+def shoot_tile(key,dot,side):
+    # Leave the centre open above the fork, where the two branches meet.
+    hazel=key=="hazel"
+    colors=("314a22","536d2a","819e41","aac359") if hazel else ("244329","3c6736","608c43","90b957")
+    tips=[(3,6),(11,4),(12,9)] if not side else [(5,4),(12,7)]
+    for x,y in tips:
+        for j in range(y,16):
+            u=round(x+(7.5-x)*(j-y)/(15-y))
+            dot(u,j,colors[0] if j<12 else "63452b")
+    for x,y in tips+([(5,10)] if side else [(9,11)]):
+        for v,row in enumerate(("..23.",".3232","22211",".110.","..0..")):
+            for u,c in enumerate(row):
+                if c!=".":dot(x+u-2,y+v-1,colors[int(c)])
+    x,y=tips[0 if side else 1]
+    if key=="blooming_rose":
+        for v,row in enumerate((".22.","22*1","1101",".00.")):
+            for u,c in enumerate(row):
+                if c!=".":dot(x+u-2,y+v-1,"ffe27d" if c=="*" else ("ae3150","ec6280","ffa7aa")[int(c)])
+    else:
+        a,b,c=("deb15e","ae7834","815226") if hazel else ("fa8847","cd4228","972c24")
+        dot(x,y+2,a);dot(x+1,y+2,b);dot(x,y+3,c)
+
+def shrub_icon(key,dot):
     if key=="young_spruce":
         for y in range(2,16):dot(7,y,"553b26");dot(8,y,"88603c")
         for y,w in [(10,7),(7,5),(4,4),(1,2)]:
@@ -77,8 +98,6 @@ def shrub_icon(key,dot,shoot=0):
     sprays=([(2,9),(6,6),(10,8),(13,6),(6,10)] if low else
             [(2,6),(5,3),(10,2),(13,6),(5,9),(10,8)] if hazel else
             [(2,7),(5,4),(8,2),(12,5),(10,9),(5,10)])
-    if shoot:
-        sprays=([(2,5),(6,2),(11,6),(5,9)] if shoot==1 else [(4,7),(9,2),(13,5),(10,9)])
     for x,y in sprays:
         for j in range(y,16):
             u=round(x+(7.5-x)*(j-y)/(15-y))
@@ -89,19 +108,18 @@ def shrub_icon(key,dot,shoot=0):
             for dx,c in enumerate(row):
                 if c!=".":dot(x+dx-2,y+dy-1,colors[int(c)])
     if hazel:
-        nuts=[(4,8),(12,9),(9,5)] if not shoot else ([(4,7),(6,8)] if shoot==1 else [(10,6),(12,7)])
+        nuts=[(4,8),(12,9),(9,5)]
         for x,y in nuts:
             dot(x,y,"e2af55");dot(x+1,y,"ac6d30");dot(x,y+1,"7d4827")
     elif key in ("ground_rose","woodland_rose"):
         hips=[(3,9),(10,8)] if low else [(5,4),(12,6),(8,10)]
-        if shoot:hips=[(2,5),(6,9)] if shoot==1 else [(9,2),(13,6)]
         for x,y in hips:
             dot(x,y,"f58847");dot(x+1,y,"bc3922");dot(x,y+1,"8c2826")
     else:
         palette={"blooming_rose":("a32745","e64868","ff9e99"),
                  "rhododendron":("952253","e05395","ffabd4"),
                  "ivory_rhododendron":("b77d52","f9d59b","fffbe1")}[key]
-        flowers=[(3,6),(8,2),(12,5),(8,9)] if not shoot else ([(3,5),(10,7)] if shoot==1 else [(9,2),(12,7)])
+        flowers=[(3,6),(8,2),(12,5),(8,9)]
         for x,y in flowers:
             for dy,row in enumerate((".22.","21*1",".110","..0.")):
                 for dx,c in enumerate(row):
@@ -150,11 +168,19 @@ def tile(name):
                 for j,col in enumerate(("9c4326","ca6433","f4af64") if oat else ("d6b465","f6df9e","fff2c3")):
                     dot(x+j//2,16-height-j,col)
                     dot(x+j//2+1,16-height-j,col)
+    elif name.startswith("crown_"):
+        from flowers import crown
+        crown(name[6:],dot)
+    elif name.startswith("stem_"):
+        harvest.draw_crop(name[5:],dot,single=True)
     elif name.startswith("shoot_"):
-        shrub_icon(name[6:-1],dot,int(name[-1]))
+        shoot_tile(name[6:-1],dot,name[-1]=="2")
     elif name.startswith("stump_"):
         from forest_floor import stump_tile
         stump_tile(name,dot,rng)
+    elif name.startswith("bark_moss"):
+        from forest_floor import bark_moss
+        bark_moss(int(name[-1]) if name[-1].isdigit() else 0,dot,rng)
     elif name.startswith("leaf_litter"):
         from forest_floor import litter
         litter(int(name[-1]) if name[-1].isdigit() else 0,dot)
@@ -319,9 +345,9 @@ def tuft(key,i):
     shapes=[[(8,8,16,16)],[(6,10,12,12)],[(10,6,14,17),(4,11,9,10)],
             [(7,5,14,14),(12,11,10,12)],[(10,10,13,13)]]
     parts=[]
-    for j,(x,z,width,h) in enumerate(shapes[i]):
+    for x,z,width,h in shapes[i]:
         for d in (-1,1):
-            part=spray(key,x,z,width,0,h,(45 if j==0 else 22.5)*d)
+            part=spray(key,x,z,width,0,h,45*d)
             part["shade"]=False
             if key in ("woodrush","bank_sedge"):
                 for face in part["faces"].values(): face["tintindex"]=0
@@ -330,6 +356,13 @@ def tuft(key,i):
             "textures":{"particle":"#"+key,key:"bushify:block/"+key},"elements":parts}
 
 def foliage(key,half,i):
+    if key in harvest.FLOWERS:
+        from flowers import cluster,SHAPES,CROWNS
+        parts=[p for x,z,w,h in SHAPES[i] for p in cluster(x,z,w,0,h,key)]
+        textures={"particle":"#petals","petals":"bushify:block/stem_"+key}
+        if key in CROWNS:textures["crown"]="bushify:block/crown_"+key
+        return {"parent":"minecraft:block/block","render_type":"minecraft:cutout","ambientocclusion":False,
+                "textures":textures,"elements":parts}
     if key in TUFTS: return tuft(key,i)
     if key=="field_corn":
         tex="corn_tip" if half=="upper" else "corn_base"
@@ -345,25 +378,14 @@ def foliage(key,half,i):
         parts=[spray(tex,8,8,width,0,16,d) for d in (-45,45)]
         if conifer: parts.extend(spray(tex,8,8,width-2,0,16,0,axis) for axis in ("x","z"))
     elif key in BUSHES:
-        h={"ground_rose":10,"woodland_rose":16,"blooming_rose":17,"hazel":18}[key]
-        # Short biome-tinted shoots stay within the coloured canopy.
-        parts=[spray("twig",8,8,13,0,h*.72,45),spray("twig2",8,8,12,0,h*.68,-45)]
-        for j,axis in enumerate(("x","z")):
-            for d in (-1,1):
-                tex="shoot_"+key+str(1+(j+i+(d>0))%2)
-                parts.append(spray(tex,8+d,8-d*j,16,0,h-j-d*i-(1 if d<0 else 0),22.5*d,axis))
-        if key=="hazel":
-            parts.extend(spray("shoot_hazel"+str(n),8,8,17,0,14,angle)
-                         for n,angle in [(1,45),(2,-45)])
+        # Two distinct branches meet at the root. Keep the low rose compact in both axes.
+        size={"ground_rose":13,"woodland_rose":15,"blooming_rose":16,"hazel":17}[key]
+        parts=[spray("shoot_"+key+str(1+(j+i)%2),8,8,size-j*2,0,size-j*2,angle)
+               for j,angle in enumerate((45,-45))]
     else:
         bloom={"rhododendron":"pink","ivory_rhododendron":"ivory"}.get(key)
-        if half=="lower": bloom=None
-        h=19 if half=="lower" else 15 if top else 17
-        parts=[spray("twig",8,8,17,0,h-i,45),spray("twig2",8,8,16,0,h,-45)]
-        for j,axis in enumerate(("x","z")):
-            for d in (-1,1):
-                tex=bloom if bloom and (d==1 or j==i) else "twig2" if j else "twig"
-                parts.append(spray(tex,8+d*(1+j),8-d*j,13,0,h-2-j-d*i,22.5*d,axis))
+        parts=[spray(bloom if top and bloom else "twig",8,8,16,0,16,45),
+               spray("twig2",8,8,16,0,16,-45)]
     refs={f["texture"][1:] for part in parts for f in part["faces"].values()}
     textures={t:"bushify:block/"+t for t in sorted(refs)}
     textures["particle"]="#"+sorted(refs)[-1]
@@ -376,7 +398,9 @@ def foliage(key,half,i):
 def add_plants(jar,put,languages):
     res="assets/bushify/"
     shoots=["shoot_"+key+n for key in BUSHES for n in ("1","2")]
-    for name in (*shoots,*EXOTICS,*harvest.FLOWERS,"field_wheat","rapeseed","corn_base","corn_tip","twig","twig2","rose","pink","ivory","reed_base","reed_tip","pine_base","pine_tip",
+    from flowers import CROWNS
+    stems=["stem_"+key for key in harvest.FLOWERS]+["crown_"+key for key in CROWNS]
+    for name in (*stems,*shoots,*EXOTICS,*harvest.FLOWERS,"field_wheat","rapeseed","corn_base","corn_tip","twig","twig2","rose","pink","ivory","reed_base","reed_tip","pine_base","pine_tip",
                  "woodrush","bank_sedge","wild_lupine","yellow_iris","feather_grass"):
         jar.writestr(res+"textures/block/"+name+".png",tile(name))
     jar.writestr(res+"textures/particle/firefly.png",tile("firefly"))

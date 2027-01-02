@@ -99,14 +99,14 @@ final class ForestFloor {
             || !free(p.relative(side)) || !free(p.relative(side,-1)))return false;
         var log=LocalTree.at(w,p).log();
         for(int i=0;i<length;i++)w.setBlock(p.relative(d,i),wood(log,d),2);
-        w.setBlock(back,Blocks.ROOTED_DIRT.defaultBlockState(),2);
-        w.setBlock(back.above(),Blocks.ROOTED_DIRT.defaultBlockState(),2);
+        w.setBlock(back,Bushify.ROOT_BALL.get().defaultBlockState(),2);
+        w.setBlock(back.above(),Bushify.ROOT_BALL.get().defaultBlockState(),2);
         w.setBlock(p.above(),wood(log,Direction.UP),2);
         w.setBlock(p.above(2),wood(log,Direction.UP),2);
         for(int sign:new int[]{-1,1}){
             var root=p.relative(side,sign);
             w.setBlock(root,wood(log,side),2);
-            if(free(root.above()) && r.nextBoolean())w.setBlock(root.above(),Blocks.ROOTED_DIRT.defaultBlockState(),2);
+            if(free(root.above()) && r.nextBoolean())w.setBlock(root.above(),Bushify.ROOT_BALL.get().defaultBlockState(),2);
         }
         var twig=p.relative(d,length-2).relative(side,r.nextBoolean()?1:-1);
         if(free(twig))w.setBlock(twig,wood(log,side),2);
@@ -136,19 +136,16 @@ final class ForestFloor {
         int n=0;
         for(var p:shade){
             if(r.nextDouble()>damp*(.42+.56*age) || !floor(p))continue;
-            for(var d:Direction.Plane.HORIZONTAL){
-                var trunk=p.relative(d);
-                var state=w.getBlockState(trunk);
-                if(!state.is(BlockTags.LOGS) || !w.getBlockState(trunk.above()).is(state.getBlock())
+            var trunk=p.south();
+            var state=w.getBlockState(trunk);
+            if(!state.is(BlockTags.LOGS) || !w.getBlockState(trunk.above()).is(state.getBlock())
                     || !Woodland.soil(w.getBlockState(trunk.below())))continue;
-                int height=1+r.nextInt(3);
-                for(int i=0;i<height;i++){
-                    var q=p.above(i);
-                    if(!free(q) || !w.getBlockState(trunk.above(i)).is(state.getBlock()))break;
-                    w.setBlock(q,Bushify.MOSS.get().defaultBlockState().setValue(ForestDecor.Moss.FACE,d.getOpposite()),2);
-                    n++;
-                }
-                break;
+            int height=1+r.nextInt(3);
+            for(int i=0;i<height;i++){
+                var q=p.above(i);
+                if(!free(q) || !w.getBlockState(trunk.above(i)).is(state.getBlock()))break;
+                w.setBlock(q,Bushify.MOSS.get().defaultBlockState(),2);
+                n++;
             }
             if(n>=8)break;
         }

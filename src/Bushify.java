@@ -29,6 +29,7 @@ public final class Bushify {
     static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE,"bushify");
     static final DeferredHolder<ParticleType<?>,SimpleParticleType> FIREFLY =
             PARTICLES.register("firefly", () -> new SimpleParticleType(false) {});
+    static final DeferredBlock<ForestDecor.RootBall> ROOT_BALL=BLOCKS.register("root_ball",ForestDecor.RootBall::new);
     static final DeferredBlock<ForestDecor.Stump> STUMP=BLOCKS.register("rotten_stump",ForestDecor.Stump::new);
     static final DeferredBlock<ForestDecor.Moss> MOSS=BLOCKS.register("bark_moss",ForestDecor.Moss::new);
     static final DeferredBlock<ForestDecor.Litter> LITTER=BLOCKS.register("leaf_litter",ForestDecor.Litter::new);
@@ -128,6 +129,7 @@ public final class Bushify {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.CLIENT,client.build());
         FEATURES.register("countryside", Countryside::new);
         ITEMS.registerSimpleBlockItem(STUMP);
+        ITEMS.registerSimpleBlockItem(ROOT_BALL);
         ITEMS.registerSimpleBlockItem(MOSS);
         ITEMS.registerSimpleBlockItem(LITTER);
         ITEMS.registerSimpleBlockItem(BOUGH);
@@ -158,7 +160,7 @@ public final class Bushify {
             e.accept(GREENS.get()); e.accept(SUN_SEED.get());
         }
         if (e.getTabKey().location().toString().equals("minecraft:natural_blocks")) {
-            e.accept(STUMP.get()); e.accept(MOSS.get()); e.accept(LITTER.get());
+            e.accept(STUMP.get()); e.accept(ROOT_BALL.get()); e.accept(MOSS.get()); e.accept(LITTER.get());
             e.accept(ALOE.get()); e.accept(OAT.get()); e.accept(HELICONIA.get()); e.accept(BROMELIAD.get());
             e.accept(LOW.get()); e.accept(HIGH.get()); e.accept(BLOOM.get());
             e.accept(GRASS.get()); e.accept(SEDGE.get());

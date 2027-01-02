@@ -8,12 +8,12 @@ lib = Path(os.environ["APPDATA"])/"PrismLauncher/libraries/net/minecraft/client"
 tall = {"field_sunflower","field_corn","reed","young_spruce","rhododendron","ivory_rhododendron"}
 plants = {"heliconia","bromeliad","red_oat_grass","savanna_aloe"} | tall | set(harvest.FLOWERS) | {"field_wheat","rapeseed","wild_lupine","feather_grass","yellow_iris","hazel","royal_fern","hanging_bough","bank_sedge","woodrush","ground_rose","woodland_rose","blooming_rose"}
 assets="assets/bushify/"
-with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(next(lib.glob("1.21.1-*/*-extra.jar"))) as mc:
+with zipfile.ZipFile("build/bushify-3.2.0-alpha.8.jar") as mod, zipfile.ZipFile(next(lib.glob("1.21.1-*/*-extra.jar"))) as mc:
     assert not mod.testzip()
     assert mod.read("icon.png")==Path("icon.png").read_bytes()
     assert not any("bushifyqa" in path.lower() for path in mod.namelist())
     meta=tomllib.loads(mod.read("META-INF/neoforge.mods.toml").decode())["mods"][0]
-    assert (meta["modId"],meta["version"])==("bushify","3.2.0-alpha.6")
+    assert (meta["modId"],meta["version"])==("bushify","3.2.0-alpha.8")
     assert meta["displayName"]=="Living Landscapes"
     files={p:json.loads(mod.read(p)) for p in mod.namelist() if p.endswith(".json")}
     assert "data/bushify/neoforge/biome_modifier/caverns.json" not in files
@@ -164,7 +164,7 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
             assert name not in seen,name
             seen.add(name)
     print("Regional profiles:",len(tags),"unique biome IDs:",len(seen))
-    for key in ["rotten_stump","leaf_litter","bark_moss"]:
+    for key in ["rotten_stump","leaf_litter","bark_moss","root_ball"]:
         variants=files[assets+"blockstates/"+key+".json"]["variants"]
         assert len(variants)==(4 if key=="bark_moss" else 1)
         for entries in variants.values():
@@ -172,14 +172,17 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
                 model=files[assets+"models/"+e["model"].split(":")[1]+".json"]
                 for t in model["textures"].values():
                     if t.startswith("bushify:"):
-                        assert key=="rotten_stump" or (key=="leaf_litter" and model["render_type"]=="minecraft:cutout")
+                        assert key=="rotten_stump" or (key in ("leaf_litter","bark_moss") and model["render_type"]=="minecraft:cutout")
                         assert mod.read(assets+"textures/"+t.split(":")[1]+".png")==tile(t.split("/")[-1])
                     elif not t.startswith("#"):assert "assets/minecraft/textures/"+t.split(":")[1]+".png" in mc.namelist()
                 for part in model["elements"]:
-                    assert all(0<=a<b<=16 for a,b in zip(part["from"],part["to"]))
+                    if key=="bark_moss":
+                        assert len(model["elements"])==1 and set(part["faces"])=={"north"}
+                        assert part["from"][2]==part["to"][2] and 15.9<part["to"][2]<16
+                    else:assert all(0<=a<b<=16 for a,b in zip(part["from"],part["to"]))
                     assert all(f["texture"][1:] in model["textures"] for f in part["faces"].values())
-        assert files[assets+"models/item/"+key+".json"]["parent"]=="bushify:block/"+key
-        assert files["data/bushify/loot_table/blocks/"+key+".json"]["pools"][0]["entries"][0]["name"]=="bushify:"+key
+        assert files[assets+"models/item/"+key+".json"]["parent"]==("minecraft:item/generated" if key=="bark_moss" else "bushify:block/"+key)
+        assert files["data/bushify/loot_table/blocks/"+key+".json"]["pools"][0]["entries"][0]["name"]==("minecraft:rooted_dirt" if key=="root_ball" else "bushify:"+key)
         for lang in ["ru_ru","en_us"]: assert files[assets+"lang/"+lang+".json"]["block.bushify."+key]
     for id in sorted(plants):
         for lang in ["ru_ru","en_us"]:
@@ -206,9 +209,13 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
             if id in ("hazel","ground_rose","woodland_rose","blooming_rose"):
                 assert not model["ambientocclusion"]
                 assert gui["textures"]["sprite"]=="bushify:item/"+id
-                assert {"twig","twig2","shoot_"+id+"1","shoot_"+id+"2"} <= model["textures"].keys()
+                assert {"shoot_"+id+"1","shoot_"+id+"2"} <= model["textures"].keys()
+                assert len(model["elements"])==2 and all("rotation" in p for p in model["elements"])
+                assert {p["rotation"]["angle"] for p in model["elements"][:2]}=={-45,45}
                 assert all(("tintindex" in face)==face["texture"].startswith("#twig")
                            for part in model["elements"] for face in part["faces"].values())
+            if id in harvest.FLOWERS:
+                assert any("up" in p["faces"] for p in model["elements"])
             for tex in model.get("textures",{}).values():
                 if tex.startswith("#"):
                     assert tex[1:] in model["textures"]
@@ -241,7 +248,7 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
                 assert "data/minecraft/worldgen/biome/"+value.split(":")[1]+".json" in mc.namelist()
             else:
                 assert value["required"] is False
-    from flowers import SMALL,TALL
+    from flowers import SMALL,TALL,HEADS
     for category,ids in [("small",SMALL),("tall",TALL)]:
         actual=json.loads(mc.read("data/minecraft/tags/block/"+category+"_flowers.json"))["values"]
         assert set(actual)=={"minecraft:"+k for k in ids}
@@ -253,7 +260,8 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
                 assert len(model["elements"])>=6
                 for tex in model.get("textures",{}).values():
                     if not tex.startswith("#"):
-                        assert "assets/minecraft/textures/"+tex.split(":")[1]+".png" in mc.namelist()
+                        ns,path=tex.split(":")
+                        assert f"assets/{ns}/textures/{path}.png" in (mod if ns=="bushify" else mc).namelist()
     assert len([p for p in files if p.startswith("assets/minecraft/models/")])==len(SMALL)+2*len(TALL)
     for name in SMALL+TALL:
         variants=files["assets/minecraft/blockstates/"+name+".json"]["variants"]
@@ -261,7 +269,12 @@ with zipfile.ZipFile("build/bushify-3.2.0-alpha.6.jar") as mod, zipfile.ZipFile(
             assert len(refs)==5
             for ref in refs:
                 ns,path=ref["model"].split(":")
-                assert f"assets/{ns}/models/{path}.json" in files
+                elements=files[f"assets/{ns}/models/{path}.json"]["elements"]
+                if name in SMALL:
+                    planes=[p for p in elements if "rotation" in p]
+                    assert len(planes)%2==0 and all({a["rotation"]["angle"],b["rotation"]["angle"]}=={-45,45}
+                        for a,b in zip(planes[::2],planes[1::2]))
+                    if name in HEADS:assert sum("up" in p["faces"] for p in elements)==len(planes)//2
     print("Verified vanilla flower models for",len(SMALL)+len(TALL),"species")
     from botanica import HERBS,ROCKS
     minerals=files["data/minecraft/tags/block/mineable/pickaxe.json"]["values"]

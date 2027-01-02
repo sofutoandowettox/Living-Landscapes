@@ -8,7 +8,7 @@ HARVEST={"field_wheat":("minecraft:wheat_seeds","minecraft:wheat"),
          "rapeseed":("bushify:rapeseed_seeds","bushify:rapeseed_greens"),
          "field_sunflower":("bushify:sunflower_seeds","minecraft:sunflower")}
 
-def draw_crop(name,dot):
+def draw_crop(name,dot,single=False):
     if name.endswith("_seeds"):
         for x,y in [(3,6),(8,3),(12,7),(6,10),(10,12)]:
             for i,c in enumerate(["e7d398","95743f","5d4127"] if name=="rapeseed_seeds" else ["f5ead1","706456","362c29"]):
@@ -28,7 +28,7 @@ def draw_crop(name,dot):
         name,stage=name.split("_stage")
         age=int(stage)
     flower=name in FLOWERS
-    for x,offset in ([(3,4),(8,1),(12,3)] if flower else [(8,0)]):
+    for x,offset in ([(8,1)] if single else [(3,4),(8,1),(12,3)] if flower else [(8,0)]):
         h=(15-offset if flower else 2+age*12//7)
         for k in range(h):
             dot(x,15-k,"48732d" if k<5 else "729b39")

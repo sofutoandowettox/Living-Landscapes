@@ -9,7 +9,7 @@ from chunk_data import block,read_region,section_ids
 
 before,world,log=map(Path,sys.argv[1:4])
 text=log.read_text(errors="replace")
-assert re.search(r"TAB_OK count=(33|47)\b",text)
+assert re.search(r"TAB_OK count=(33|47|48)\b",text)
 forms=Counter(int(i) for i in re.findall(r"CAVE_FORM (\d)",text))
 print("Logged arch, pillar, ledge attempts with placements",forms)
 assert forms and "SURVEY_READY chunks=196" in text
@@ -81,7 +81,7 @@ for x,z,c in islice(chunks25(world),196):
             if interesting:
                 counts=np.bincount(section_ids(st).ravel().astype(int),minlength=len(st[b"palette"]))
                 for j,k in interesting:ores[i][k]+=int(counts[j])
-if "TAB_OK count=47" in text:
+if re.search(r"TAB_OK count=(47|48)\b",text):
     print("Garden",garden,"resurfaced",resurfaced.total())
     assert garden.total()>0
 print("Checked rocks",before_at_rocks)

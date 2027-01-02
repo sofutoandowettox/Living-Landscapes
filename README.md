@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/landscapes.svg" width="100%" alt="Living Landscapes — The World Below. Minecraft 1.21.1 for NeoForge.">
+  <img src="docs/landscapes.svg" width="100%" alt="Living Landscapes · Alpine peaks, a winding river and forest meadows. Minecraft 1.21.1 for NeoForge.">
 </p>
 
 <h1 align="center">Living Landscapes</h1>
@@ -9,7 +9,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.6/living-landscapes-3.2.0-alpha.6.jar"><strong>Download 3.2.0-alpha.6 ↓</strong></a>
+  <a href="https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.8/living-landscapes-3.2.0-alpha.8.jar"><strong>Download 3.2.0-alpha.8 ↓</strong></a>
+  &nbsp; · &nbsp; <a href="#wind-waves">Wind Waves</a>
   &nbsp; · &nbsp; <a href="#installation">Install</a>
   &nbsp; · &nbsp; <a href="#integrations">Integrations</a>
   &nbsp; · &nbsp; <a href="#field-notes">Field notes</a>
@@ -30,6 +31,28 @@ Living Landscapes shapes the Overworld at three scales. **48 elevation samples f
 <td><img src="docs/botanica-a4.png" alt="A display of cave plants below serpentinite and gneiss masonry"><br><strong>04 &nbsp; A builder’s collection</strong><br>Bring home maidenhair, spleenwort, liverwort and glowing mycena. Cut gneiss and serpentinite into bricks, stairs and slabs.</td>
 </tr>
 </table>
+
+## Along the forest edge · 3.2 α8
+
+![Wild roses and hazel with cornflowers, harebells, bark moss and exposed roots](docs/shrubs-roots-a8.png)
+
+Look for patches of flat moss on the **north side** of newly generated trunks. Hazel and wild roses have two open branches, and single flowers appear more often between clusters. Fallen trees now hold a clump of earth in their roots, even where another feature changes the soil nearby. Dig it up with a shovel for rooted dirt.
+
+## Wind Waves
+
+[**Wind Waves 1.0.0 · Client download**](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/windwaves-v1.0.0) &nbsp; · &nbsp; [Source](winds/)
+
+Watch a gust travel across a meadow. Grass bends from the base, flowers nod, and leaves move more subtly. Wind Waves uses the direction and strength from Immersive Winds. The animation runs on the GPU and works in existing chunks.
+
+| What you want | What to install |
+| --- | --- |
+| Landscapes, forests, caves and villages linked by trails | Living Landscapes on the client and server, with NeoForge |
+| Mist and spray that follow the wind | Add a compatible Immersive Winds setup |
+| Moving grass, flowers, shrubs and leaves | Add Wind Waves to the client with **Sodium 0.8.15** and Immersive Winds. Wind Waves can run independently of Living Landscapes. |
+
+**Check the [lantern warning](#lantern-compatibility) before installing Immersive Winds with Amendments.** The combined test used a private build. Wind Waves does not change lantern registration.
+
+In `config/immersivewind.json`, enable `enableWind` and `enableSwayingGrass`. With a render distance of 15 and a fade distance of 5, movement fades from 10 to 15 blocks away. Wind Waves targets the standard Sodium shader and skips the extra motion when an Iris shader pack is active. Tests used Iris 1.8.14-beta.1 with shaders off.
 
 ## The river in α6
 
@@ -70,10 +93,10 @@ The mod stores four small heightmaps per region inside the JAR. It rotates, refl
 
 | Minecraft Java | Loader | Runtime | Release |
 | --- | --- | --- | --- |
-| **1.21.1** | NeoForge **21.1.267** tested | Java **21** | [3.2.0-alpha.6 · Pre-release](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/v3.2.0-alpha.6) |
+| **1.21.1** | NeoForge **21.1.267** tested | Java **21** | [3.2.0-alpha.8 · Pre-release](https://github.com/sofutoandowettox/Living-Landscapes/releases/tag/v3.2.0-alpha.8) |
 
 1. Back up your world. For a first look, create a fresh world using the normal Overworld preset.
-2. Place [the mod JAR](https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.6/living-landscapes-3.2.0-alpha.6.jar) in `mods/`. Remove older copies of Living Landscapes or Bushify. Both use the same registry ID, `bushify`.
+2. Place [the mod JAR](https://github.com/sofutoandowettox/Living-Landscapes/releases/download/v3.2.0-alpha.8/living-landscapes-3.2.0-alpha.8.jar) in `mods/`. Remove older copies of Living Landscapes or Bushify. Both use the same registry ID, `bushify`.
 3. Install the same mod version on the client and server. Install each optional mod’s own dependencies separately.
 4. Explore **new chunks**. Existing terrain stays as saved. Changing a terrain stack mid-world can leave visible seams.
 
@@ -112,6 +135,8 @@ The loader range declared by the JAR is `[21.1.219,21.2)`. The build above is th
 Farmer’s Delight **1.3.4+** and Corn Delight **1.2.10+** are optional minimum versions in the mod metadata. The other version numbers above are reference builds unless marked exact.
 
 > [!WARNING]
+#### Lantern compatibility
+
 > **Immersive Winds and Amendments.** Amendments 2.2.7 blocks stock Immersive Winds through 0.9 because the client lantern mixin can change wall-lantern registration. The combined test used a private wind build with the lantern subsystem removed, Sinytra Connector 2.0.0-beta.17 and Forgified Fabric API 0.116.15+2.3.6. That build is **not distributed here**. If you use Amendments, leave stock 0.9 disabled. The Living Landscapes wind toggle cannot resolve a loader conflict.
 
 <details>
@@ -128,7 +153,7 @@ These paths are implemented or documented from earlier profiles. They were outsi
 | **Terralith, TerraForged, ReTerraForged, OTG, Big Globe, Terrain Diffusion** | The built-in relief pack can run. | Recognized mod IDs disable both relief packs. This guard is not a compatibility certification. |
 | **Towns and Towers** | Vanilla village candidates. | The planner recognizes `towns_and_towers:towns`. No version was verified in this profile. |
 
-Homestead also used **Sodium 0.8.15** and **Particle Rain 4.0.4**. They were present during testing and have no dedicated adapter. Flowering field forms use flower tags to help map rendering, including **Xaero’s World Map 1.47.0**.
+Homestead also used **Sodium 0.8.15** and **Particle Rain 4.0.4**. The main mod has no dedicated adapter for either. Wind Waves hooks into Sodium separately. Flowering field forms use flower tags to help map rendering, including **Xaero’s World Map 1.47.0**.
 
 Two **separate** Homestead fixes covered Galosphere resources and Create 6.0.10 recipes (`bushify-galosphere-resources` 1.0.2), and Small Ships 2.0.2 (`bushify-smallships-compat` 1.0.0). The main JAR includes neither fix.
 
@@ -152,7 +177,9 @@ python build.py
 python verify.py
 ```
 
-The output is `build/bushify-3.2.0-alpha.6.jar`. The release asset is renamed for readability. The bundled atlas is ready to use. Rebuilding the elevation data is optional.
+The output is `build/bushify-3.2.0-alpha.8.jar`. The release asset is renamed for readability. The bundled atlas is ready to use. Rebuilding the elevation data is optional.
+
+To build Wind Waves separately, set `WINDWAVES_MODS` to a directory with the Minecraft 1.21.1 JARs for Sodium 0.8.15, Iris, Connector and Immersive Winds. Run `python winds/build_winds.py`. The output is `build/windwaves/windwaves-1.0.0.jar`.
 
 [Report an issue](https://github.com/sofutoandowettox/Living-Landscapes/issues) with your seed, coordinates, dimension, mod versions and whether the chunks were newly generated. Remove personal information from logs before posting.
 
@@ -164,4 +191,4 @@ The output is `build/bushify-3.2.0-alpha.6.jar`. The release asset is renamed fo
 
 <p align="center"><img src="icon.png" width="64" alt="Living Landscapes icon"></p>
 
-**Living Landscapes** was originally released as **Bushify**. Mod code is All Rights Reserved. The atlas and mountain profiles in the header use [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/). Keep the [source credits and redistribution terms](EARTH-NOTICE.txt) with the data.
+**Living Landscapes** was originally released as **Bushify**. Mod code is All Rights Reserved. The terrain atlas uses [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/). Keep the [source credits and redistribution terms](EARTH-NOTICE.txt) with the data.

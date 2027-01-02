@@ -9,8 +9,10 @@ log=Path(sys.argv[1]).read_text(errors="ignore")
 world=Path(sys.argv[2])
 assert "All dimensions are saved" in log
 ox,oz=map(int,re.search(r"FOREST_SITE x=(-?\d+) z=(-?\d+)",log).groups())
+moss_only="--moss-only" in sys.argv[3:]
 sites={}
 for k,x,y,z,n in re.findall(r"FLOOR_SITE (\w+) BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\} size=(\d+)",log):
+    if moss_only:break
     x,y,z,n=map(int,(x,y,z,n))
     sites.setdefault((x//16,z//16),[]).append((k,x,y,z,n))
 dirs={"north":(0,1),"south":(0,-1),"east":(-1,0),"west":(1,0)}
@@ -26,7 +28,7 @@ for x in range(ox-112,ox+112,16):
                 return block(c,a+i,b+h,d+j) if x<=a+i<x+16 and z<=d+j<z+16 else ""
             if k=="fallen":
                 assert at().endswith("_log") and at(0,2)==at()
-                assert any(at(-i,0,-j)==at(-i,1,-j)=="rooted_dirt" and
+                assert any(at(-i,0,-j)==at(-i,1,-j)=="bushify:root_ball" and
                     all(at(i*t,0,j*t)==at() for t in range(n)) for i,j in dirs.values()),(k,a,b,d,n)
             elif k=="snag":
                 assert at().endswith("_log") and all(at(0,h)==at() for h in range(n))
@@ -44,6 +46,7 @@ for x in range(ox-112,ox+112,16):
             pal=st[b"palette"]
             for t,entry in enumerate(pal):
                 name=entry[b"Name"].decode()
+                if moss_only and name!="bushify:bark_moss":continue
                 if name not in ("bushify:bark_moss","bushify:leaf_litter"):continue
                 bits=max(4,(len(pal)-1).bit_length())
                 n=64//bits
@@ -53,13 +56,17 @@ for x in range(ox-112,ox+112,16):
                 for pos in np.flatnonzero(cells==t):
                     a,b,d=x+int(pos%16),s[b"Y"]*16+int(pos//256),z+int(pos//16%16)
                     if name.endswith("moss"):
-                        i,j=dirs[entry[b"Properties"][b"facing"].decode()]
+                        assert entry[b"Properties"][b"facing"]==b"north"
+                        i,j=0,1
                         assert block(c,a+i,b,d+j).endswith("_log"),(name,a,b,d)
                     else:assert block(c,a,b-1,d) in ("grass_block","podzol","coarse_dirt","moss_block","dirt")
                     points.append((name,a,b,d))
                     totals[name]+=1
                     examples.setdefault(name,(a,b,d))
 print(totals,examples)
+if moss_only:
+    assert totals["bushify:bark_moss"]>0
+    sys.exit(0)
 assert len(totals)==6
 
 if len(sys.argv)>3:

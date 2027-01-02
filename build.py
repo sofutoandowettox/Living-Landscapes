@@ -12,14 +12,14 @@ patterns = ["net/fabricmc/sponge-mixin/*/*.jar","org/apache/maven/maven-artifact
             "it/unimi/dsi/fastutil/8.5.12/*.jar","com/mojang/authlib/*/*.jar"]
 cp = os.pathsep.join(str(p) for pattern in patterns for p in lib.glob(pattern))
 qa = "--qa" in sys.argv
-if qa: cp+=os.pathsep+"build/bushify-3.2.0-alpha.6.jar"
+if qa: cp+=os.pathsep+"build/bushify-3.2.0-alpha.8.jar"
 folder = Path("qa" if qa else "src")
 classes = Path("build")/("connector-probe" if qa else folder.name)
 classes.mkdir(exist_ok=True, parents=True)
 subprocess.run(["javac","-encoding","UTF-8","--release","21","-proc:none","-cp",cp,
                 "-d",str(classes),*map(str,[folder/"ConnectorProbe.java"] if qa else folder.glob("*.java"))],check=True)
 name = "bushifyqa" if qa else "bushify"
-target = Path("build")/(name+"-3.2.0-alpha.6.jar")
+target = Path("build")/(name+"-3.2.0-alpha.8.jar")
 def put(path, obj):
     jar.writestr(path+".json", json.dumps(obj,ensure_ascii=False,indent=2))
 
@@ -92,7 +92,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved (mod code). Copernicus GLO-30 terms for relief data, see META-INF/EARTH-NOTICE.txt"
 [[mods]]
 modId="{name}"
-version="3.2.0-alpha.6"
+version="3.2.0-alpha.8"
 displayName="{'Living Landscapes QA' if qa else 'Living Landscapes'}"
 logoFile="icon.png"
 description="Forests of different ages, wildflower clearings, mountain streams and rolling farmland. Formerly Bushify."

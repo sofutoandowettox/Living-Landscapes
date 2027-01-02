@@ -22,9 +22,29 @@ public class ConnectorProbe {
     int ticks;
     public ConnectorProbe(){
         NeoForge.EVENT_BUS.addListener(this::client);
+        if(Boolean.getBoolean("windwaves.debug"))NeoForge.EVENT_BUS.addListener(this::measureWind);
         if(Boolean.getBoolean("bushify.qa.weather"))NeoForge.EVENT_BUS.addListener(this::planes);
         NeoForge.EVENT_BUS.addListener(this::server);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,true,this::fog);
+    }
+    private final long[] frameTimes=new long[5000];
+    private long previousFrame;
+    private int count;
+    void measureWind(net.neoforged.neoforge.client.event.RenderLevelStageEvent e){
+        if(!gallery || e.getStage()!=net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
+        long now=System.nanoTime();
+        if(previousFrame!=0 && count<frameTimes.length)frameTimes[count++]=now-previousFrame;
+        previousFrame=now;
+    }
+    void windStage(boolean active){
+        if(count>0){
+            Arrays.sort(frameTimes,0,count);
+            System.out.println("WAVE_TIME active="+!active+" frames="+count+" median="+frameTimes[count/2]/1e6+" p95="+frameTimes[count*95/100]/1e6);
+        }
+        try{
+            Class.forName("net.vibzz.immersivewind.config.ModConfig").getMethod("setEnableSwayingGrass",boolean.class).invoke(null,active);
+        }catch(ReflectiveOperationException ex){throw new AssertionError(ex);}
+        previousFrame=count=0;
     }
     private long measured=-1;
     void planes(net.neoforged.neoforge.client.event.RenderLevelStageEvent e){
@@ -103,7 +123,12 @@ public class ConnectorProbe {
             if(frames==0)c.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
             int capture=Integer.getInteger("bushify.qa.captureTicks",140);
             if(frames==capture-10 && Boolean.getBoolean("bushify.qa.lanterns"))checkLanterns(c.level);
-            if(++frames==capture)net.minecraft.client.Screenshot.grab(c.gameDirectory,c.getMainRenderTarget(),msg->System.out.println(msg));
+            if(Boolean.getBoolean("windwaves.debug")){
+                if(frames==100 || frames==300)windStage(false);
+                if(frames==200 || frames==400)windStage(true);
+            }
+            if(++frames==capture || (Boolean.getBoolean("windwaves.debug") && frames>=capture-100 && frames<capture && (capture-frames)%10==0))
+                net.minecraft.client.Screenshot.grab(c.gameDirectory,c.getMainRenderTarget(),msg->System.out.println(msg));
             if(frames>=capture+20)done=true;
         }
         if(done && c.level!=null){
@@ -244,6 +269,50 @@ public class ConnectorProbe {
             level.setDayTime(2500L);
             for(int x=-12;x<=12;x++)for(int z=-6;z<=12;z++)
                 level.setBlock(centre.offset(x,-1,z),Blocks.GRASS_BLOCK.defaultBlockState(),2);
+            if(Boolean.getBoolean("windwaves.debug")){
+                for(int x=-11;x<=11;x++)for(int z=-3;z<=11;z++){
+                    var p=centre.offset(x,0,z);
+                    int k=Math.floorMod(x*41+z*13,23);
+                    if(z==9){
+                        level.setBlock(p,Blocks.OAK_LOG.defaultBlockState(),2);
+                        for(int i=1;i<=3;i++)level.setBlock(p.above(i),Blocks.OAK_LEAVES.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT,true),2);
+                    }else if(k==0)net.minecraft.world.level.block.DoublePlantBlock.placeAt(level,Blocks.TALL_GRASS.defaultBlockState(),p,2);
+                    else level.setBlock(p,(k<3 ? Blocks.POPPY : k==4 ? BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:hazel"))
+                            : k==5 ? Blocks.CORNFLOWER : Blocks.SHORT_GRASS).defaultBlockState(),2);
+                }
+                player.teleportTo(level,centre.getX()+.5,centre.getY()+.8,centre.getZ()-4.4,0,14);
+                gallery=true;
+                return;
+            }
+            if(Boolean.getBoolean("bushify.qa.blooms")){
+                var root=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:root_ball")).defaultBlockState();
+                var drops=Block.getDrops(root,level,centre,null);
+                if(drops.size()!=1 || !drops.getFirst().is(Blocks.ROOTED_DIRT.asItem()) || drops.getFirst().getCount()!=1)
+                    throw new AssertionError("Unexpected root ball drop "+drops);
+                System.out.println("ROOT_DROP_OK "+drops);
+                for(int i=0;i<2;i++)level.setBlock(centre.offset(-1,i,2),root,2);
+                String[] row={"bushify:hazel","bushify:ground_rose","bushify:woodland_rose",
+                        "bushify:blooming_rose","bushify:hazel"};
+                for(int x=-2;x<=2;x++){
+                    var b=BuiltInRegistries.BLOCK.get(ResourceLocation.parse(row[x+2]));
+                    level.setBlock(centre.offset(x,0,0),b.defaultBlockState(),2);
+                    level.setBlock(centre.offset(x,0,-1),BuiltInRegistries.BLOCK.get(ResourceLocation.parse(
+                            x%2==0?"minecraft:cornflower":"bushify:harebell")).defaultBlockState(),2);
+                    if(x%2==0)for(int y=0;y<5;y++){
+                        var p=centre.offset(x,y,2);
+                        level.setBlock(p,Blocks.OAK_LOG.defaultBlockState(),2);
+                        var moss=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:bark_moss")).defaultBlockState();
+                        if(!moss.canSurvive(level,p.north()) || moss.canSurvive(level,p.south()))throw new AssertionError("Moss support");
+                        if(y<3)level.setBlock(p.north(),moss,2);
+                    }
+                }
+                if(Boolean.getBoolean("bushify.qa.overhead"))
+                    player.teleportTo(level,centre.getX()+.5,centre.getY()+1.25,centre.getZ()+.5,0,90);
+                else player.teleportTo(level,centre.getX()+.5,centre.getY()+.67,centre.getZ()-3.05,0,28);
+                gallery=true;
+                return;
+            }
             String[] ids={"hazel","blooming_rose","woodland_rose","ground_rose"};
             for(int i=0;i<ids.length;i++){
                 var block=BuiltInRegistries.BLOCK.get(ResourceLocation.parse("bushify:"+ids[i]));

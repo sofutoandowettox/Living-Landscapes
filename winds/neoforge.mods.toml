@@ -1,0 +1,19 @@
+modLoader="lowcodefml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+[[mods]]
+modId="windwaves"
+version="1.0.0"
+displayName="Wind Waves"
+description="Client foliage motion for Immersive Winds and Sodium."
+[[dependencies.windwaves]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+[[dependencies.windwaves]]
+modId="sodium"
+type="required"
+versionRange="[0.8.15,0.8.16)"
+side="CLIENT"
+[[mixins]]
+config="windwaves.mixins.json"
